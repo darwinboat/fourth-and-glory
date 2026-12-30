@@ -459,13 +459,29 @@ textarea.code:focus{outline:2px solid var(--gold)}
 <div id="opener" hidden></div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="js/data.js"></script>
-<script src="js/state.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/data.js?v=1.3"></script>
+<script src="js/state.js?v=1.3"></script>
+<script src="js/engine.js?v=1.3"></script>
+<script src="js/ui.js?v=1.3"></script>
 <script>
 // offline support when the game runs on its own site (not inside Claude)
-try { if ('serviceWorker' in navigator && window.top === window && /^https:|^http:\/\/localhost/.test(location.href)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+try {
+  if ('serviceWorker' in navigator && window.top === window && /^https:|^http:\/\/localhost/.test(location.href)) {
+    const hadOld = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+      // look for a newer version whenever the app comes back to the front
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // a newer version took over: reload once to use it, but never in the middle of a game
+    let reloaded = false;
+    const reloadNow = () => { if (reloaded) return; reloaded = true; location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadOld) return;
+      if (!(window.G && G.E && G.E.running())) reloadNow();
+      else { const w = setInterval(() => { if (!G.E.running()) { clearInterval(w); reloadNow(); } }, 1000); }
+    });
+  }
+} catch (e) {}
 </script>
 </body>
 </html>

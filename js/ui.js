@@ -696,6 +696,7 @@ function settings() {
     <div class="switch"><span>How to play <small class="muted" style="display:block">Controls and tips. On a keyboard: arrows or WASD, 1-5 to throw, J K L for moves, space to snap.</small></span><button class="btn alt sm" id="helpBtn">Open</button></div>
     <div class="switch"><span>Move your progress <small class="muted" style="display:block">Copy a save code here and load it in another copy of the game, such as the Home Screen app.</small></span><button class="btn alt sm" id="moveSave">Open</button></div>
     <div class="switch"><span>Show the tips again</span><button class="btn alt sm" id="tipsAgain">Reset tips</button></div>
+    <div class="switch"><span>Version</span><small class="muted">${esc(G.VERSION)}</small></div>
     <div class="switch"><span>Start over</span><button class="btn alt sm" id="reset">Reset save</button></div>`, b => {
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => {
       const k = x.dataset.k; let v = x.dataset.v;
