@@ -511,7 +511,12 @@ function cardDetail(uid) {
 /* ---------------- store & packs ---------------- */
 function store(v) {
   const free = G.S.free || [];
-  v.innerHTML = `${free.length ? `<div class="row free" style="margin-bottom:12px"><div class="grow"><h3>Free ${esc(G.PACKS.find(p => p.id === free[0]).name)}</h3><p>A reward waiting for you.</p></div><button class="btn gold" id="claim">Open</button></div>` : ''}
+  v.innerHTML = `<form class="promo" id="promoForm" autocomplete="off">
+      <label for="promoIn"><b>Promo code</b><span>Got a code? Type it in for a reward.</span></label>
+      <div class="promo-row"><input id="promoIn" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="32" placeholder="Enter code"><button class="btn go" type="submit">Redeem</button></div>
+      <p id="promoMsg" aria-live="polite"></p>
+    </form>
+    ${free.length ? `<div class="row free" style="margin-bottom:12px"><div class="grow"><h3>Free ${esc(G.PACKS.find(p => p.id === free[0]).name)}</h3><p>A reward waiting for you.</p></div><button class="btn gold" id="claim">Open</button></div>` : ''}
     <div class="sec" style="margin-top:0"><h2>Packs</h2><span class="muted">${coin}${fmt(G.S.coins)} · ${gem}${fmt(G.S.gems)}</span></div>
     <div class="packs">${G.PACKS.map(p => {
       const can = (p.cur === 'coins' ? G.S.coins : G.S.gems) >= p.cost;
@@ -531,6 +536,19 @@ function store(v) {
   });
   const cl = $('claim');
   if (cl) cl.onclick = () => { const id = G.S.free.shift(); openPack(G.PACKS.find(p => p.id === id), true); };
+  $('promoForm').onsubmit = e => {
+    e.preventDefault();
+    const inp = $('promoIn'), msg = $('promoMsg');
+    const r = G.redeemCode(inp.value);
+    if (!r.ok) { G.sfx('tap'); msg.className = 'bad'; msg.textContent = r.msg; return; }
+    inp.blur();
+    G.sfx('coin');
+    const p = G.PACKS.find(x => x.id === r.pack);
+    toast(`Code accepted: free ${esc(p.name)}!`);
+    // open it right away; the pack is already saved, so leaving now keeps it
+    G.S.free.splice(G.S.free.lastIndexOf(r.pack), 1);
+    openPack(p, true);
+  };
 }
 function openPack(p, free) {
   const got = G.openPack(p);

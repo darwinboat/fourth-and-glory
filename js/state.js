@@ -12,7 +12,7 @@ G.fresh = () => ({
   season: null, listings: [], bought: {},
   opts: {sound: true, len: 'std', diff: 1, hint: true, fs: true},
   stats: {games: 0, wins: 0, tds: 0, titles: 0},
-  seen: {},
+  seen: {}, codes: {},
 });
 
 G.S = G.fresh();
@@ -81,6 +81,25 @@ G.resetSave = () => {
   G.S.opts = opts;
   saveLocal();
   if (cloud) cloud.set({t: Date.now(), v: 1, data: JSON.stringify(G.S)}).catch(() => {});
+};
+
+/* ---------- promo codes ----------
+   Codes are kept as hashes so the plain words aren't in the source. Each works once per save. */
+const hashCode = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
+const PROMOS = {
+  '1ynj3z7upc7': {pack: 'legend'},
+};
+G.redeemCode = raw => {
+  const code = String(raw || '').toUpperCase().replace(/\s+/g, '');
+  if (!code) return {ok: false, msg: 'Type a code first.'};
+  const k = hashCode(code), pr = PROMOS[k];
+  if (!pr) return {ok: false, msg: "That code doesn't work. Check the spelling and try again."};
+  G.S.codes = G.S.codes || {};
+  if (G.S.codes[k]) return {ok: false, msg: "You've already used that code."};
+  G.S.codes[k] = Date.now();
+  if (pr.pack) G.S.free = [...(G.S.free || []), pr.pack];
+  G.save();
+  return {ok: true, pack: pr.pack};
 };
 
 /* ---------- save codes ---------- */
