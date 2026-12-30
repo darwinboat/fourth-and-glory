@@ -671,7 +671,7 @@ function goTo(p, x, y, mul, arrive) {
 }
 function integrate(p, dt) {
   let sp = p.spd;
-  if (ball && ball.holder === p) sp *= 0.94;
+  if (ball && ball.holder === p) sp *= 0.94 * 0.85;   // ball carriers run at 85% of the old 0.94
   if (p.mv && p.mv.k === 'spin') sp *= 0.82;
   if (p.slow > 0) { sp *= 0.55; p.slow -= dt; }
   if (p.pur) { sp *= 1.05; p.pur = 0; }
