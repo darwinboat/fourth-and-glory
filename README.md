@@ -13,11 +13,26 @@ Open the site, then add it to your Home Screen so it opens full screen like an a
 
 Progress is saved on the device. To move progress from another copy of the game, open **Settings → Move your progress → Copy code** there, then tap **I have a save code** on the first screen here (or use the same Settings page) and paste it.
 
+## Game modes
+
+Tap **Play** in the side menu to see every mode.
+
+- **The Climb:** a career story in seven chapters. Create a player (quarterback, running back or linebacker) and follow him from a small-town high school, through college and the draft, to the Glory Bowl. Story scenes have their own characters, your choices give him traits, and on-field moments are built for his position. Once he's drafted, his card joins your collection and keeps getting better as the story goes on.
+- **Ladder:** quick ranked games against the computer. Win to climb ten ranks from Rookie I to Legend II, with rewards for each new rank. Once you reach a new tier you can't fall below it.
+- **Gauntlet:** ten challenges in a row against tougher teams each round. One loss, or quitting a round, ends the run. Rounds 3, 5, 7 and 10 pay gems, and clearing all ten adds an Elite pack.
+- **Milestones:** long-term goals across every mode that pay coins, gems and packs when you claim them.
+- **Season** and **Live events** are still there too.
+
+All of these are original to this game: the story, characters, schools and rules were written for it.
+
 ## Files
 
 - `index.html`: the page and its styles
 - `js/data.js`: teams, players, plays, events and packs
+- `js/career.js`: The Climb's story, people and chapters
 - `js/state.js`: saving, economy, seasons and the market
+- `js/modes.js`: rules for The Climb, Ladder, Gauntlet and Milestones
 - `js/engine.js`: the field, players, AI and controls
 - `js/ui.js`: menus, store, lineup, events and settings
+- `js/play.js`: screens for the game modes and the story scenes
 - `manifest.webmanifest`, `sw.js`, `icons/`: Home Screen app and offline support

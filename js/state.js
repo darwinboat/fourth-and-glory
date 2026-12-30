@@ -13,6 +13,10 @@ G.fresh = () => ({
   opts: {sound: true, len: 'std', diff: 1, hint: true, fs: true},
   stats: {games: 0, wins: 0, tds: 0, titles: 0},
   seen: {}, codes: {},
+  career: null, ccards: [],
+  ladder: {pts: 0, w: 0, l: 0, t: 0, streak: 0, best: 0, paid: {}, next: null},
+  gaunt: {run: null, best: 0, runs: 0, clears: 0, paid: {}},
+  ms: {},
 });
 
 G.S = G.fresh();
@@ -26,6 +30,8 @@ const migrate = s => {
   out.items = Object.assign(f.items, s.items || {});
   out.opts = Object.assign(G.fresh().opts, s.opts || {});
   out.stats = Object.assign(G.fresh().stats, s.stats || {});
+  out.ladder = Object.assign(G.fresh().ladder, s.ladder || {});
+  out.gaunt = Object.assign(G.fresh().gaunt, s.gaunt || {});
   return out;
 };
 { const l = loadLocal(); if (l && l.v === 1) G.S = migrate(l); }
@@ -198,6 +204,7 @@ G.randomOfTier = (t, r, pos) => {
 };
 G.openPack = pack => {
   const r = Math.random;
+  G.S.stats.packs = (G.S.stats.packs || 0) + 1;
   const out = [];
   for (let i = 0; i < pack.n; i++) {
     const t = i === 0 && pack.guar ? pack.guar : pickTier(pack.odds, r);
@@ -376,7 +383,7 @@ G.resolveListings = () => {
 /* ---------- sets ---------- */
 G.setPlan = set => {
   const picks = [];
-  const avail = G.owned().filter(o => !G.inLineup(o.uid)).sort((a, b) => a.c.ovr - b.c.ovr);
+  const avail = G.owned().filter(o => !G.inLineup(o.uid) && !o.c.career).sort((a, b) => a.c.ovr - b.c.ovr);
   let ok = true;
   for (const n of set.need) {
     if (n.item) { if ((G.S.items[n.item] || 0) < n.n) ok = false; continue; }

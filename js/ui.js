@@ -63,7 +63,7 @@ G.shield = (t, size) => {
   return `<svg class="shield" width="${s}" height="${s * 1.15}" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 2l16 5v14c0 11-7 18-16 23C11 39 4 32 4 21V7z" fill="${t.c1}" stroke="${t.c2}" stroke-width="2.5"/><path d="M20 6l12 4v11c0 8-5 14-12 18z" fill="rgba(255,255,255,.12)"/><text x="20" y="26" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="13" fill="${t.c2}">${t.id}</text></svg>`;
 };
 const coin = '<i class="coin"></i>', gem = '<i class="gem"></i>';
-G.rewardLabel = r => r.k === 'coins' ? coin + fmt(r.n) : r.k === 'gems' ? gem + r.n : r.k === 'xp' ? '+' + r.n + ' XP' : r.k === 'badge' ? r.n + ' rookie badge' + (r.n > 1 ? 's' : '') : r.k === 'token' ? r.n + ' legend token' + (r.n > 1 ? 's' : '') : r.k === 'trophy' ? r.n + ' trophy' : r.k === 'level' ? 'Level ' + r.n + '!' : r.k === 'pack' ? 'Free ' + r.n : r.k;
+G.rewardLabel = r => r.k === 'coins' ? coin + fmt(r.n) : r.k === 'gems' ? gem + r.n : r.k === 'xp' ? '+' + r.n + ' XP' : r.k === 'badge' ? r.n + ' rookie badge' + (r.n > 1 ? 's' : '') : r.k === 'token' ? r.n + ' legend token' + (r.n > 1 ? 's' : '') : r.k === 'trophy' ? r.n + ' trophy' : r.k === 'level' ? 'Level ' + r.n + '!' : r.k === 'pack' ? 'Free ' + r.n : r.k === 'drafted' ? esc(r.n) + ' joins your cards' : r.k === 'rank' ? 'Promoted to ' + r.n : r.k;
 const SKINS = ['#5c3a1e', '#8d5524', '#a0673a', '#c68642', '#e0ac69', '#f1c27d'];
 const art = c => {
   const t = G.team(c.team);
@@ -204,7 +204,8 @@ $('nav').addEventListener('click', e => {
 function go(v, s) {
   if (!$('sheet').hidden) closeSheet();
   view = v; sub = s || {};
-  document.querySelectorAll('#nav [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v || (v === 'season' && b.dataset.v === 'home') || (v === 'sets' && b.dataset.v === 'home') || (v === 'cards' && b.dataset.v === 'lineup')));
+  const PLAYV = ['climb', 'ladder', 'gaunt', 'ms', 'season'];
+  document.querySelectorAll('#nav [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v || (PLAYV.includes(v) && b.dataset.v === 'play') || (v === 'sets' && b.dataset.v === 'home') || (v === 'cards' && b.dataset.v === 'lineup')));
   render();
   $('view').scrollTop = 0;
   const vw = $('view');
@@ -219,7 +220,7 @@ function render() {
   $('app').classList.toggle('norail', !G.S.started); document.body.classList.toggle('norail', !G.S.started);
   const v = $('view');
   if (!G.S.started) return onboarding(v);
-  ({home, season, events, lineup, cards, store, market, sets}[view] || home)(v);
+  (Object.assign({home, season, events, lineup, cards, store, market, sets}, G.XVIEWS)[view] || home)(v);
   v.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { G.sfx('tap'); go(b.dataset.back); });
 }
 G.render = render;
@@ -286,6 +287,7 @@ function home(v) {
     : nstep ? `<button class="next" id="nextStep"><span class="ni">${nstep.icon}</span><span><small>Next step</small><b>${esc(nstep.t)}</b><span>${esc(nstep.d)}</span></span><span class="go-arrow">›</span></button>` : '';
   v.innerHTML = `<div class="home"><div class="home-hero">${hero}</div><div class="home-main">${guide}
     <div class="grid">
+      <button class="tile t-play" data-go="play" style="grid-column:1/-1"><div><h3>Game modes</h3><p>The Climb career story · Ladder · Gauntlet · Milestones</p></div><span class="pill ${G.msClaimable() ? 'hot' : ''}">${G.msClaimable() ? G.msClaimable() + ' reward' + (G.msClaimable() > 1 ? 's' : '') + ' to claim' : G.S.career && !G.S.career.done ? 'The Climb · Chapter ' + (G.S.career.ch + 1) : G.LADDER[G.ladderRank()].name + ' on the Ladder'}</span></button>
       <button class="tile" data-go="season"><div><h3>Season</h3><p>Schedule, standings and playoffs</p></div><span class="pill">${rec.w}-${rec.l}${rec.t ? '-' + rec.t : ''} record</span></button>
       <button class="tile t-ev" data-go="events"><div><h3>Live events</h3><p>Daily challenges, programs and rewards</p></div>${dailyLeft ? `<span class="pill hot">${dailyLeft} daily left</span>` : `<span class="pill">Dailies done</span>`}</button>
       <button class="tile" data-go="lineup"><div><h3>Lineup</h3><p>OFF ${R.off} · DEF ${R.def} · K ${R.k}</p></div><span class="big">${R.ovr} <small style="font-size:16px">OVR</small></span></button>
@@ -325,6 +327,9 @@ function nextStep(ng, dailyLeft) {
   if (tn && G.S.stats.games < 3) return {go: 'events', sub: {tab: 'train'}, icon: NI.learn, t: 'Training camp: ' + tn.name, d: 'A quick lesson that pays coins the first time.'};
   const up = upgrades();
   if (up) return {icon: NI.up, t: `Start your best players (${up} upgrade${up > 1 ? 's' : ''})`, d: 'Tap to put your highest-rated players in the lineup.', fn: () => { G.bestLineup(); G.save(); G.sfx('coin'); toast('Lineup set to your best players.'); render(); }};
+  const ms = G.msClaimable();
+  if (ms) return {go: 'ms', icon: NI.star, t: `${ms} milestone reward${ms > 1 ? 's' : ''} to claim`, d: 'Goals you reached are paying out. Tap to collect.'};
+  if (!G.S.career && G.S.stats.games >= 1) return {go: 'climb', icon: NI.learn, t: 'New: The Climb', d: 'Create a player and live his story from high school to the Glory Bowl.'};
   if (dailyLeft) return {go: 'events', sub: {tab: 'daily'}, icon: NI.star, t: `${dailyLeft} daily challenge${dailyLeft > 1 ? 's' : ''} left`, d: 'Quick wins for coins and XP. New ones every day.'};
   if (G.S.coins >= 2500) return {go: 'store', icon: NI.pack, t: 'You can afford a Silver pack', d: G.fmt(G.S.coins) + ' coins to spend in the Store.'};
   return null;
@@ -516,8 +521,9 @@ function cardDetail(uid) {
   sheet(c.name, `<div class="det"><div>${G.cardHTML(c)}</div><div>
       <p style="margin:0 0 8px"><b>${c.ovr} OVR ${G.POS_NAME[c.pos]}</b><br><span class="muted">${esc(c.prog === 'Core' ? G.TIERS[c.tier].name : c.prog)} · ${esc(G.team(c.team).city)} ${esc(G.team(c.team).name)} · #${c.num}</span></p>
       ${attrsHTML(c)}
-      <p class="muted" style="margin:10px 0 0">Market value about ${coin}${fmt(G.value(c))}</p></div></div>
-    <div class="bar-row">${starter ? '<button class="btn alt" disabled>In your lineup</button>' : `<button class="btn alt" id="qs">Quick sell ${coin}${fmt(qs)}</button><button class="btn gold" id="lst">List on market</button><button class="btn go" id="st">Start</button>`}</div>`, b => {
+      ${c.career ? '' : `<p class="muted" style="margin:10px 0 0">Market value about ${coin}${fmt(G.value(c))}</p>`}</div></div>
+    ${c.career ? `<p class="muted" style="margin:10px 0 0">Your career player from The Climb. His rating grows as his story goes on, and he can't be sold.</p>` : ''}
+    <div class="bar-row">${starter ? '<button class="btn alt" disabled>In your lineup</button>' : c.career ? '<button class="btn go" id="st">Start</button>' : `<button class="btn alt" id="qs">Quick sell ${coin}${fmt(qs)}</button><button class="btn gold" id="lst">List on market</button><button class="btn go" id="st">Start</button>`}</div>`, b => {
     const q = b.querySelector('#qs');
     if (q) q.onclick = () => confirmBox('Quick sell', `Sell ${esc(c.name)} for ${fmt(qs)} coins? This can't be undone.`, 'Sell', () => { G.removeCard(uid); G.S.coins += qs; G.save(); G.sfx('coin'); toast(`Sold for ${fmt(qs)} coins.`); render(); });
     const l = b.querySelector('#lst');
@@ -646,7 +652,7 @@ function market(v) {
     });
   });
   const nl = $('newList'); if (nl) nl.onclick = () => {
-    const avail = G.owned().filter(o => !G.inLineup(o.uid)).sort((a, b) => b.c.ovr - a.c.ovr);
+    const avail = G.owned().filter(o => !G.inLineup(o.uid) && !o.c.career).sort((a, b) => b.c.ovr - a.c.ovr);
     sheet('Pick a player to list', avail.length ? `<div class="cards">${avail.map(o => G.cardHTML(o.c, `data-uid="${o.uid}"`)).join('')}</div>` : '<p class="empty">Only players outside your lineup can be listed.</p>', b => {
       b.querySelectorAll('[data-uid]').forEach(el => el.onclick = () => listSheet(+el.dataset.uid));
     });
@@ -770,9 +776,11 @@ function moveSave(loadOnly) {
 
 /* ---------------- boot ---------------- */
 G.onGameExit = out => {
+  if (out && out.after) { out.after(); return; }
   render();
   if (G.S.free && G.S.free.length && out && out.kind === 'season') toast('You earned a free pack. Open it in the Store.', 3500);
 };
+G.UI = {sheet, closeSheet, confirmBox, toast, go, render, backBtn, mini, openPack, coin, gem, getSub: () => sub};
 G.onRemoteLoad = () => { if (!G.E.running()) render(); };
 G.E.init($('field'));
 const login = G.S.started ? G.checkLogin() : null;

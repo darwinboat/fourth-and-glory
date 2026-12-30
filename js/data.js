@@ -4,7 +4,7 @@ window.G = window.G || {};
 const G = window.G;
 
 /* seeded random (mulberry32) */
-G.VERSION = '1.4';
+G.VERSION = '1.5';
 G.rng = seed => {
   let s = (seed >>> 0) || 1;
   return () => {
@@ -33,10 +33,22 @@ G.TEAMS = [
   {id:'HAM', city:'Harborview',    name:'Hammerheads', c1:'#26405a', c2:'#a9b6c2'},
   {id:'STM', city:'Prairie City',  name:'Stampede',    c1:'#6b4325', c2:'#f3c868'},
 ];
-G.team = id => G.TEAMS.find(t => t.id === id) || G.TEAMS[0];
+/* schools in The Climb story mode: not part of the league */
+G.XTEAMS = [
+  {id:'MUD', city:'Millbrook',    name:'Mudcats',      c1:'#6a4a2e', c2:'#ffb347'},
+  {id:'PIN', city:'Pinecrest',    name:'Pioneers',     c1:'#1f5c4a', c2:'#f4e9d0'},
+  {id:'FOX', city:'Eastfield',    name:'Foxes',        c1:'#c4521c', c2:'#fff4e0'},
+  {id:'RDG', city:'Ridgeline',    name:'Ridgebacks',   c1:'#7a1f2b', c2:'#f2c14e'},
+  {id:'CVL', city:'Cedar Valley', name:'Lumberjacks',  c1:'#2e5e2a', c2:'#e04a3a'},
+  {id:'LAM', city:'Lakeshore A&M',name:'Herons',       c1:'#2a6f97', c2:'#e9f1f7'},
+  {id:'STC', city:'Summit Tech',  name:'Comets',       c1:'#1b2a4e', c2:'#c9d3e3'},
+  {id:'CMB', city:'Showcase',     name:'All-Stars',    c1:'#3a3f47', c2:'#e8e8e8'},
+];
+G.team = id => G.TEAMS.find(t => t.id === id) || G.XTEAMS.find(t => t.id === id) || G.TEAMS[0];
 
 const FIRST = ['Marcus','Dante','Tyree','Colby','Jalen','Reese','Brody','Quinton','Darnell','Elijah','Mateo','Kellen','Trey','Isaiah','Cade','Andre','Rashad','Silas','Damon','Lucas','Xavier','Bryce','Malik','Tobias','Nico','Devin','Grant','Omari','Zeke','Corey','Jace','Desmond','Ronan','Kobe','Theo','Amari','Landon','Rocco','Kai','Emmett','Jamar','Wes','Dorian','Hollis','Tariq','Beau','Cyrus','Felix','Gideon','Royce','Kendrick','Shane','Lamont','Ty','Augustin','Easton','Bennett','Jericho','Calvin','Otis'];
 const LAST = ['Okafor','Brandt','Castellano','Delacroix','Fairbanks','Holloway','Whitlock','Achebe','Marlowe','Pettigrew','Rourke','Vasquez','Lindqvist','Abernathy','Quarles','Stroud-Ellis','Kimbrough','Navarro','Oduya','Penhall','Ridgeway','Tolliver','Underhill','Valente','Wexford','Yarbrough','Zamora','Blackwood','Carrington','Dunmore','Ellison','Faulkner','Galloway','Hargrove','Ironside','Jessup','Kensington','Larkspur','Merriweather','Northcutt','Oyelaran','Prescott','Quintero','Rainwater','Sorensen','Thibodeaux','Umber','Vanterpool','Winslow','Achterberg','Bellweather','Coldiron','Drummond','Easterly','Fontaine','Greenleaf','Hawthorne','Ivory','Jubilee','Kettering','Lovejoy','Mabry','Nightingale','Oakes','Pemberton','Roundtree','Stonecipher','Truelove','Wakefield','Youngblood','Ashby','Battlefield','Copeland','Dewberry','Everhart','Fairweather','Goodnight','Hollister'];
+G.NAMES = {FIRST, LAST};
 
 /* ---------- positions ---------- */
 G.POS_LIST = ['QB','HB','WR','TE','OL','DE','DT','LB','CB','S','K'];

@@ -25,11 +25,11 @@ E.auto = false;       // test autopilot: AI plays the person's side
 
 /* ---------------- teams ---------------- */
 const numFor = (pos, r) => ({QB: 1 + r() * 18, HB: 20 + r() * 15, WR: 10 + r() * 9, TE: 80 + r() * 9, OL: 60 + r() * 19, DE: 90 + r() * 9, DT: 90 + r() * 9, LB: 40 + r() * 18, CB: 20 + r() * 19, S: 20 + r() * 19, K: 1 + r() * 9}[pos] | 0);
-function buildTeam(teamId, isUser, ovr) {
+function buildTeam(teamId, isUser, ovr, ally) {
   const team = G.team(teamId);
   const t = {id: teamId, team, user: isUser, slots: {}, ovr};
   const r = G.rng((teamId.charCodeAt(0) * 131 + teamId.charCodeAt(2) * 7 + (ovr | 0) * 17) >>> 0);
-  const diffOff = [-6, 0, 4][G.S.opts.diff] || 0;
+  const diffOff = ally ? 0 : [-6, 0, 4][G.S.opts.diff] || 0;
   for (const sl of G.SLOTS) {
     if (isUser) {
       const c = G.slotCard(sl.s);
@@ -704,7 +704,7 @@ E.running = () => !!GM;
 
 E.startGame = cfg => {
   // cfg: {oppId, oppOvr, label, onEnd}
-  const segN = {short: 2, std: 3, long: 4}[G.S.opts.len] || 3;
+  const segN = {short: 2, std: 3, long: 4}[cfg.len || G.S.opts.len] || 3;
   const segs = [];
   const youFirst = Math.random() < 0.5;
   for (let i = 0; i < segN; i++) { if (youFirst) segs.push('off', 'def'); else segs.push('def', 'off'); }
@@ -714,8 +714,12 @@ E.startGame = cfg => {
   coinToss(youFirst);
 };
 E.startEvent = (ev, onEnd) => {
-  const oppId = G.TEAMS.filter(t => t.id !== G.S.team)[(ev.id.charCodeAt(1) + ev.id.length) % 11].id;
-  GM = {mode: 'event', ev, cfg: {onEnd}, us: buildTeam(G.S.team, true), them: buildTeam(oppId, false, ev.opp),
+  const oppId = ev.oppId || G.TEAMS.filter(t => t.id !== G.S.team)[(ev.id.charCodeAt(1) + ev.id.length) % 11].id;
+  // ev.us: play as another team (story mode); ev.star: put one player (the career player) in his slot
+  const us = ev.us ? buildTeam(ev.us.id, false, ev.us.ovr, true) : buildTeam(G.S.team, true);
+  us.user = true;
+  if (ev.star) { const c = ev.star.card; us.slots[ev.star.slot] = {a: c.a, num: c.num, ovr: c.ovr, name: c.name}; }
+  GM = {mode: 'event', ev, cfg: {onEnd}, us, them: buildTeam(oppId, false, ev.opp),
         score: {us: 0, them: 0}, log: [], label: ev.name, stats: {tds: 0}};
   showGameUI();
   if (ev.side === 'kick') {
@@ -1027,7 +1031,7 @@ function setupPlay(off, def, flip, preview) {
   ball = {state: 'held', holder: O.C, x: bx, y: los, z: 0.3};
   // who the person controls
   if (D.side === 'off') user = off.sneak ? O.QB : off.type === 'run' ? O.QB : O.QB;
-  else user = Dd[E.lastDef && Dd[E.lastDef] ? E.lastDef : 'MLB'];
+  else user = Dd[GM.ev && GM.ev.star && Dd[GM.ev.star.slot] ? GM.ev.star.slot : E.lastDef && Dd[E.lastDef] ? E.lastDef : 'MLB'];
   // camera
   cam.dir = D.side === 'off' ? 1 : -1;
   cam.vis = cam.tvis = visFor('pre');
@@ -1758,11 +1762,14 @@ function finishEvent(win, stars, msg) {
   const out = GM.cfg.onEnd ? GM.cfg.onEnd({win, stars: win ? stars || 1 : 0}) : null;
   if (win) celebrate([GM.us.team.c1, GM.us.team.c2, '#ffd23f', '#ffffff']);
   const rewards = out && out.rewards ? out.rewards : [];
-  modal(`<h2 class="${win ? 'win' : 'loss'}">${win ? 'Challenge complete' : 'Challenge failed'}</h2>
+  const ev = GM.ev;
+  const btns = out && out.next ? [{t: out.leave || 'Leave', cls: 'alt', f: () => exitGame(out)}, {t: out.next.label || 'Next', cls: 'go', f: () => { hideModal(); E.startEvent(out.next.ev, out.next.onEnd); }}]
+    : ev.noRetry ? [{t: 'Done', cls: 'go', f: () => exitGame(out)}]
+    : [{t: 'Retry', cls: 'alt', f: () => { const cb = GM.cfg.onEnd; hideModal(); E.startEvent(ev, cb); }}, {t: win && ev.winBtn ? ev.winBtn : 'Done', cls: 'go', f: () => exitGame(out)}];
+  modal(`<h2 class="${win ? 'win' : 'loss'}">${G.esc(win ? ev.winTitle || 'Challenge complete' : ev.loseTitle || 'Challenge failed')}</h2>
     <p class="big">${G.esc(msg || '')}</p>
     ${win ? `<div class="stars">${[1, 2, 3].map(i => `<i class="${i <= stars ? 'on' : ''}"></i>`).join('')}</div>` : ''}
-    ${rewardList(rewards)}`,
-    [{t: 'Retry', cls: 'alt', f: () => { const ev = GM.ev, cb = GM.cfg.onEnd; hideModal(); E.startEvent(ev, cb); }}, {t: 'Done', cls: 'go', f: () => exitGame(out)}]);
+    ${rewardList(rewards)}${out && out.note ? `<p class="muted">${out.note}</p>` : ''}`, btns);
   G.sfx && G.sfx(win ? 'cheer' : 'whistle');
 }
 function rewardList(rs) {
@@ -1784,7 +1791,7 @@ E.quit = () => {
     g.score.them = Math.max(g.score.them, g.score.us + 1);
     phase = 'modal';
     finishGame();
-  } else exitGame(null);
+  } else { const ev = g.ev; exitGame(null); if (ev && ev.onQuit) ev.onQuit(); }
 };
 
 /* ---------------- kicking ---------------- */
@@ -2129,7 +2136,7 @@ function bindInput() {
     const resume = () => { phase = prev; ctrlKey = ''; setControls(); if (prev === 'call') showCallSheet(); };
     const paused = () => modal(`<h2>Paused</h2><p>${GM.mode === 'game' ? 'Leaving now forfeits the game.' : 'Leaving ends this challenge.'}</p>`,
       [{t: 'How to play', cls: 'alt', f: () => modal(G.helpHTML ? G.helpHTML() : '', [{t: 'Back', cls: 'go', f: paused}])},
-       {t: GM.mode === 'game' ? 'Forfeit' : 'Quit', cls: 'alt', f: () => modal(`<h2>${GM.mode === 'game' ? 'Forfeit this game?' : 'Quit this challenge?'}</h2><p>${GM.mode === 'game' ? 'It counts as a loss in your season.' : 'You can try it again any time.'}</p>`,
+       {t: GM.mode === 'game' ? 'Forfeit' : 'Quit', cls: 'alt', f: () => modal(`<h2>${GM.mode === 'game' ? 'Forfeit this game?' : 'Quit this challenge?'}</h2><p>${GM.mode === 'game' ? (GM.cfg.quitText || 'It counts as a loss in your season.') : GM.ev.quitText || 'You can try it again any time.'}</p>`,
          [{t: 'Stay', cls: 'alt', f: paused}, {t: GM.mode === 'game' ? 'Forfeit' : 'Quit', cls: 'go danger', f: () => E.quit()}])},
        {t: 'Resume', cls: 'go', f: resume}]);
     paused();
@@ -2199,7 +2206,7 @@ let autoT = 0;
 function autoSnap() { autoT += 1 / 60; if (autoT > 0.4) { autoT = 0; snap(); } }
 
 /* test hooks */
-E.debug = () => ({phase, D, PL, GM, players, ball, cam});
+E.debug = () => ({phase, D, PL, GM, players, ball, cam, user});
 E.pause = () => { const b = $('pauseBtn'); if (b && b.onclick && GM && phase !== 'modal') b.onclick(); };
 E.pickPlay = (id) => { const b = document.querySelector(`#callSheet [data-id="${id}"]`); if (b) b.click(); };
 }
