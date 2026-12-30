@@ -673,6 +673,7 @@ function integrate(p, dt) {
   let sp = p.spd;
   if (ball && ball.holder === p) sp *= 0.94 * 0.85;   // ball carriers run at 85% of the old 0.94
   if (p.mv && p.mv.k === 'spin') sp *= 0.82;
+  if (p.mv && p.mv.k === 'truck') sp *= 0.92;
   if (p.slow > 0) { sp *= 0.55; p.slow -= dt; }
   if (p.pur) { sp *= 1.05; p.pur = 0; }
   if (p.burst > 0) { sp *= 1.25; p.burst -= dt; }
@@ -1490,8 +1491,8 @@ function separate() {
 /* moves */
 function doMove(p, k, side) {
   if (p.mvCool > 0) return;
-  p.mv = {k, t: k === 'spin' ? 0.5 : k === 'juke' ? 0.38 : 0.45};
-  p.mvCool = k === 'spin' ? 1.0 : 0.85;
+  p.mv = {k, t: k === 'spin' ? 0.5 : k === 'juke' ? 0.38 : 0.6};
+  p.mvCool = k === 'spin' ? 1.0 : k === 'truck' ? 1.5 : 0.85;
   if (k === 'juke') {
     const s = side || (inp.jx * cam.dir > 0 ? 1 : inp.jx * cam.dir < 0 ? -1 : (Math.random() < 0.5 ? 1 : -1));
     p.vx = s * (5 + p.a.AGI * 0.04); p.vy *= 0.6;
@@ -1659,7 +1660,8 @@ function contacts(dt) {
     if (c.role === 'QB' && !PL.qbRun && !PL.isRun) p += 0.2;
     if (c.mv && c.mv.k === 'juke') p -= 0.36 * (0.5 + ca.AGI / 200);
     if (c.mv && c.mv.k === 'spin') p -= 0.32 * (0.5 + ca.AGI / 200);
-    if (c.mv && c.mv.k === 'truck') p -= 0.34 * G.clamp((ca.STR - d.a.STR + 25) / 45, 0.15, 1);
+    // Truck pays off mainly when the runner is clearly stronger than the tackler
+    if (c.mv && c.mv.k === 'truck') p -= 0.16 * G.clamp((ca.STR - d.a.STR + 12) / 32, 0.1, 1);
     if (d.eng) p -= 0.25;
     if (d.dive > 0) p += 0.12;
     if (PL.ret) p -= PL.ret.type === 'punt' ? 0.18 : 0.12;
@@ -1697,7 +1699,7 @@ function contacts(dt) {
     // broken tackle
     d.stun = hit ? 1.6 : d.dive > 0 ? 1.3 : 0.6; d.down = hit || d.dive > 0 || Math.random() < 0.4;
     if (hit) floatText('Bounced off', d.x, d.y, '#ffd23f');
-    c.slow = 0.18;
+    c.slow = c.mv && c.mv.k === 'truck' ? 0.45 : 0.18;
     floatText('Broken tackle', c.x, c.y, '#ffd23f');
     turf(c.x, c.y, 8, 3);
     G.sfx && G.sfx('whoosh');
