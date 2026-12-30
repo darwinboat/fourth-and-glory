@@ -31,6 +31,11 @@ A Big Hit can knock the ball loose from a receiver or force a fumble, but a miss
 - **Returns:** when the other team kicks off (the opening kickoff, or after they score) or punts, you play the return. Your returner catches it on his own; steer him behind your blockers and use Juke, Spin and Truck. Call a fair catch on punts, or take a touchback when a kickoff lands in the end zone. Returns can be skipped in Settings.
 - **Their side:** opponents go for two when the score calls for it and try onside kicks when they trail late. Stop a two-point try and they get nothing.
 
+## Difficulty and stars
+
+- **Seasons:** opponents keep up with your team. Their ratings sit just under yours, from the weakest to the strongest team on the schedule, and playoff teams are a little stronger. So a stacked lineup still gets a real game. Defenders also tackle better and get off blocks faster in full games. The Difficulty setting still moves everything up or down.
+- **Challenges:** every challenge card shows what 3 stars takes, and so does the play-call screen while you play. Goal-line stands are now won on downs, because opponents go for it on 4th down when they need a touchdown.
+
 ## Game modes
 
 Tap **Play** in the side menu to see every mode.

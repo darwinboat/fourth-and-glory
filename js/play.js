@@ -298,7 +298,7 @@ function momentIntro(step, replay) {
     <div class="sc-moment">
       <div class="sc-mu"><div>${G.shield(us, 62)}<b>${esc(us.name)}</b><small>${ev.us.ovr} OVR</small></div><span class="vsx">VS</span><div>${G.shield(op, 62)}<b>${esc(op.name)}</b><small>${ev.opp} OVR</small></div></div>
       <div class="sc-mbox"><p class="sc-intro">${X(step.intro)}</p>
-        <p class="sc-goal"><span class="pill">${ev.side === 'off' ? 'Offense' : 'Defense'}</span> ${esc(ev.desc)}</p>
+        <p class="sc-goal"><span class="pill">${ev.side === 'off' ? 'Offense' : 'Defense'}</span> ${esc(ev.desc)}</p>${G.E.starGoal(ev) ? `<p class="star3">★★★ ${esc(G.E.starGoal(ev))}</p>` : ''}
         <p class="sc-you">You control <b>${esc(cr.first)} ${esc(cr.last)}</b>, ${P.name.toLowerCase()} #${cr.num}, ${G.careerOvr(cr)} OVR.${cr.pos === 'HB' ? ' Run plays only: you take the handoff.' : cr.pos === 'LB' ? ' He lines up at middle linebacker.' : ''}</p>
         ${!replay && !cr.stars[step.id] ? `<p class="sc-rw">First win: ${giveText(step.reward).concat(step.reward.xp ? ['+' + step.reward.xp + ' XP'] : []).join(' · ')}</p>` : ''}
         <button class="btn go" data-k="play" style="min-height:52px;font-size:21px">Play the moment</button></div>

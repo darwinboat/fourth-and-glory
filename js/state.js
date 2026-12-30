@@ -258,7 +258,15 @@ G.newSeason = () => {
   G.S.season = {num, tier: tier.name, ovr, sched, week: 0, table, phase: 'reg', po: null};
   G.save();
 };
-G.oppOvr = id => (G.S.season && G.S.season.ovr[id]) || 70;
+// opponents keep up with your team, so a stacked lineup still gets a real game
+G.oppOvr = id => {
+  const base = (G.S.season && G.S.season.ovr[id]) || 70;
+  const se = G.S.season, po = se && se.phase !== 'reg';
+  const tier = (se && G.SEASON_TIERS.find(t => t.name === se.tier)) || G.SEASON_TIERS[0];
+  // keep the spread from weak to strong teams, placed just under your rating (playoff teams a bit higher)
+  const f = G.clamp((base - tier.lo) / Math.max(1, tier.hi - tier.lo), 0, 1);
+  return Math.min(99, Math.max(base, Math.round(G.ratings().ovr - 5 + f * 6 + (po ? 2 : 0))));
+};
 const simScore = (a, b, r) => {
   const d = (a - b) / 10;
   const pts = () => [0, 3, 7][Math.floor(r() * 3)];

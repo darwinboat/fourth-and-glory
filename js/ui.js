@@ -397,7 +397,7 @@ function season(v) {
   }
   const rec = se.table[me] || {w: 0, l: 0, t: 0};
   v.innerHTML = `<div class="split"><aside class="side">${backBtn('home', 'Home')}
-      <div><h2>Season ${se.num}</h2><p class="sub">${esc(se.tier)} difficulty · opponents ${G.SEASON_TIERS[Math.min(se.num - 1, 4)].lo}-${G.SEASON_TIERS[Math.min(se.num - 1, 4)].hi} OVR · record ${rec.w}-${rec.l}${rec.t ? '-' + rec.t : ''}</p></div>
+      <div><h2>Season ${se.num}</h2><p class="sub">${esc(se.tier)} difficulty · opponents ${Math.min(...se.sched.map(g => G.oppOvr(g.opp)))}-${Math.max(...se.sched.map(g => G.oppOvr(g.opp)))} OVR · record ${rec.w}-${rec.l}${rec.t ? '-' + rec.t : ''}</p></div>
       <div class="vtabs">${[['sched', 'Schedule'], ['table', 'Standings'], ['po', 'Playoffs']].map(([k, n]) => `<button class="vtab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
       ${se.phase === 'done' ? `<button class="btn go" id="ns">New season</button>` : ng && tab !== 'sched' ? `<button class="btn go" data-play>Play ${esc(ng.label.toLowerCase())}</button>` : ''}
     </aside><div class="main">${body}</div></div>`;
@@ -421,7 +421,7 @@ function events(v) {
       const st = tab === 'daily' ? (G.S.daily[e.id] || 0) : (G.S.ev[e.id] || 0);
       const done = tab === 'train' && st > 0;
       const r = e.reward;
-      return `<div class="row evc"><div><h3>${esc(e.name)}</h3><p>${esc(e.desc)}</p>
+      return `<div class="row evc"><div><h3>${esc(e.name)}</h3><p>${esc(e.desc)}</p>${G.E.starGoal(e) ? `<p class="star3">★★★ ${esc(G.E.starGoal(e))}</p>` : ''}
         <div class="meta"><span class="pill">${e.side === 'off' ? 'Offense' : e.side === 'def' ? 'Defense' : 'Kicking'}</span><span class="pill">Opp ${e.opp} OVR</span><span class="pill">${coin}${fmt(r.coins)}</span>${r.gems ? `<span class="pill">${gem}${r.gems}</span>` : ''}${tab === 'rr' ? '<span class="pill">Up to 3 badges</span>' : tab === 'leg' ? '<span class="pill">Up to 3 tokens</span>' : ''}</div></div>
         <div style="display:grid;gap:8px;justify-items:end"><div class="stars">${[1, 2, 3].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div><button class="btn ${done ? 'alt' : 'go'} sm" data-ev="${e.id}">${done ? 'Replay' : st ? 'Replay' : 'Play'}</button></div></div>`;
     }).join('')}</div></div>`;

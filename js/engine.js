@@ -725,7 +725,7 @@ E.startEvent = (ev, onEnd) => {
   showGameUI();
   if (ev.side === 'kick') {
     D = {side: 'off', los: 127 - ev.dist, down: 4, togo: 10, firstY: 200, plays: 0, clock: null, stat: newStat(), bx: CX};
-    startKick(ev.dist, (made, margin) => finishEvent(made, made ? (margin < 1.1 ? 3 : margin < 2.2 ? 2 : 1) : 0, made ? 'Field goal good' : 'Missed'));
+    startKick(ev.dist, (made, margin) => finishEvent(made, made ? (margin < 1.5 ? 3 : margin < 2.4 ? 2 : 1) : 0, made ? 'Field goal good' : 'Missed'));
     return;
   }
   beginDrive({side: ev.side, on: ev.on, down: ev.down, togo: ev.togo, clock: ev.clock || null, plays: ev.plays || null});
@@ -767,7 +767,7 @@ const newStat = () => ({maxGain: -99, maxPass: -99, maxRun: -99, firsts: 0, td: 
 function beginDrive(c) {
   const los = c.side === 'off' ? 10 + c.on : 110 - c.on;
   D = {side: c.side, los, down: c.down || 1, togo: Math.min(c.togo || 10, 110 - los), firstY: 0, plays: 0, maxPlays: c.plays, clock: c.clock,
-       bx: CX, stat: newStat(), lastDef: null, start: c.on};
+       bx: CX, stat: newStat(), lastDef: null, start: c.on, los0: los};
   D.firstY = los + D.togo;
   D.goal = D.firstY >= 110;
   if (D.goal) D.firstY = 110;
@@ -796,7 +796,7 @@ function openCall() {
     // AI offense 4th-down decision
     if (D.down === 4) {
       const fgDist = 110 - D.los + 17;
-      if (D.togo <= 2 && D.los >= 55 || (GM.mode === 'event' && (GM.ev.goal === 'notd' || GM.ev.goal === 'nopts') && fgDist > 50)) {
+      if (D.togo <= 2 && D.los >= 55 || (GM.mode === 'event' && (GM.ev.goal === 'notd' || (GM.ev.goal === 'nopts' && fgDist > 50)))) {
         // go for it
       } else if (fgDist <= 54) {
         const k = GM.them.slots.K.a;
@@ -886,7 +886,7 @@ function showCallSheet() {
     const lastOk = lastP && (!off || !ev || !((ev.runOnly && lastP.type !== 'run') || (ev.passOnly && lastP.type !== 'pass')));
     el.innerHTML = `
       <div class="cs-head">
-        <div><b>${off ? 'Offense' : 'Defense'}</b><span>${situation()}</span></div>
+        <div><b>${off ? 'Offense' : 'Defense'}</b><span>${situation()}</span>${ev && !D.tryPlay && E.starGoal(ev) ? `<small class="cs-star">★★★ ${G.esc(E.starGoal(ev))}</small>` : ''}</div>
         ${off ? `<div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>` : `<div class="cs-tip">Pick a coverage</div>`}
       </div>
       ${fourth ? `<div class="fourth">
@@ -1459,7 +1459,7 @@ function blocks(dt) {
     d.engMul = G.clamp(0.06 + edge * 0.003, 0.02, 0.2) * (d.helpers ? 0.5 : 1) + (field ? 0.25 : 0);
     let rate = G.clamp(0.07 + edge * 0.004, 0.02, 0.35) * (d.helpers ? 0.35 : 1) * (field ? 4 : 1);
     if (pass && carrier() && carrier().role === 'QB' && PL.t > 3) rate *= 1.5;
-    if (!pass) rate *= PL.ret ? 0.8 : 0.85;
+    if (!pass) rate *= PL.ret ? 0.8 : GM.mode === 'game' && D.side === 'off' ? 1.15 : 0.85;
     // ball carrier nearby: defenders fight harder to get off
     const c = carrier();
     if (c && c.role !== 'QB' && dist(d, c) < 2.5) rate *= 1.8;
@@ -1670,7 +1670,7 @@ function contacts(dt) {
       if (nearby === 0) p += 0.14;
     }
     p += (nearby - 1) * 0.14;
-    const diffAI = GM.mode === 'game' && c.side === 'O' && D.side === 'off' ? [-0.08, 0, 0.05][G.S.opts.diff] : 0;
+    const diffAI = GM.mode === 'game' && c.side === 'O' && D.side === 'off' ? [-0.05, 0.05, 0.09][G.S.opts.diff] : 0;
     p += diffAI;
     p = G.clamp(p, 0.08, 0.97);
     if (Math.random() < p) {
@@ -1777,23 +1777,50 @@ function endPlay(kind, spotY, label, tackler) {
     openCall();
   });
 }
+/* challenge stars: every 3-star target is reachable, and the challenge card says what it is */
+const parPlays = ev => Math.max(2, Math.round((100 - ev.on) / 15));
+// timed drives: about 10 yards and 12 seconds a play is a 3-star pace
+const clockStars = ev => {
+  const plays = Math.ceil((100 - ev.on) / 10);
+  const three = Math.round(G.clamp(ev.clock - plays * 12, ev.clock * 0.12, ev.stars ? ev.stars[2] : ev.clock));
+  return [0, Math.round(three / 2), three];
+};
+const bigPlay = (n, k) => Math.ceil(n * k);
+const fmtClk = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+E.starGoal = ev => {
+  const g = ev.goal || '';
+  if (ev.side === 'kick') return 'Split the uprights near the middle.';
+  if (g === 'td') return ev.clock ? `Score with ${fmtClk(clockStars(ev)[2])} or more left.` : `Score in ${parPlays(ev)} plays or fewer.`;
+  if (g === 'first') return `Gain ${(ev.togo || 10) + 6}+ yards on the conversion, or score.`;
+  if (g.startsWith('yards:') || g.startsWith('pass:')) return `Gain ${bigPlay(+g.split(':')[1], 1.3)}+ yards on one ${g.startsWith('pass') ? 'catch' : ev.runOnly ? 'carry' : 'play'}.`;
+  if (g === 'nofirst') return 'Allow 4 yards or fewer in all, or force a turnover.';
+  if (g === 'notd' || g === 'nopts') return 'Stop them on downs or force a turnover.';
+  return '';
+};
 function eventCheck(over) {
   const ev = GM.ev, st = D.stat, g = ev.goal;
-  const starsByClock = () => !ev.stars ? 3 : (D.clock >= ev.stars[2] ? 3 : D.clock >= ev.stars[1] ? 2 : 1);
   if (ev.side === 'off') {
-    if (g === 'td') { if (st.td) return {win: true, stars: ev.clock ? starsByClock() : D.plays <= 2 ? 3 : D.plays <= 4 ? 2 : 1, msg: 'Touchdown'}; if (over) return {win: false, msg: overMsg(over)}; return null; }
-    if (g === 'first') { if (st.firsts > 0 || st.td) return {win: true, stars: st.maxGain >= D.togo + 8 || st.td ? 3 : st.maxGain >= 12 ? 2 : 3, msg: 'Converted'}; if (over || D.down > ev.down + (ev.down >= 3 ? 1 : 3)) return {win: false, msg: 'Short of the sticks'}; return null; }
+    if (g === 'td') {
+      if (st.td) {
+        let s;
+        if (ev.clock) { const cs = clockStars(ev); s = D.clock >= cs[2] ? 3 : D.clock >= cs[1] ? 2 : 1; }
+        else { const par = parPlays(ev); s = D.plays <= par ? 3 : D.plays <= par + 2 ? 2 : 1; }
+        return {win: true, stars: s, msg: 'Touchdown'};
+      }
+      if (over) return {win: false, msg: overMsg(over)}; return null;
+    }
+    if (g === 'first') { const tg = ev.togo || 10; if (st.firsts > 0 || st.td) return {win: true, stars: st.td || st.maxGain >= tg + 6 ? 3 : st.maxGain >= tg + 2 ? 2 : 1, msg: 'Converted'}; if (over || D.down > ev.down + (ev.down >= 3 ? 1 : 3)) return {win: false, msg: 'Short of the sticks'}; return null; }
     if (g.startsWith('yards:') || g.startsWith('pass:')) {
       const n = +g.split(':')[1];
       const v = g.startsWith('pass') ? st.maxPass : st.maxGain;
-      if (v >= n) return {win: true, stars: v >= n * 2 ? 3 : v >= n * 1.4 ? 2 : 1, msg: 'Goal reached'};
+      if (v >= n) return {win: true, stars: v >= bigPlay(n, 1.3) ? 3 : v >= bigPlay(n, 1.15) ? 2 : 1, msg: 'Goal reached'};
       if (over) return {win: false, msg: overMsg(over)};
       return null;
     }
   } else {
-    if (g === 'nofirst') { if (st.firsts > 0 || st.td) return {win: false, msg: 'They moved the chains'}; if (over) return {win: true, stars: st.maxGain <= 2 ? 3 : st.maxGain <= 5 ? 2 : 1, msg: 'Held'}; return null; }
+    if (g === 'nofirst') { if (st.firsts > 0 || st.td) return {win: false, msg: 'They moved the chains'}; if (over) { const tot = D.los - (D.los0 || D.los); return {win: true, stars: over === 'int' || tot <= 4 ? 3 : tot <= 7 ? 2 : 1, msg: 'Held'}; } return null; }
     if (g === 'notd') { if (st.td) return {win: false, msg: 'They scored'}; if (over) return {win: true, stars: over === 'int' || over === 'downs' ? 3 : 2, msg: 'Stand made'}; return null; }
-    if (g === 'nopts') { if (st.td) return {win: false, msg: 'They scored'}; if (over) return {win: true, stars: over === 'int' ? 3 : 2, msg: 'Stopped'}; return null; }
+    if (g === 'nopts') { if (st.td) return {win: false, msg: 'They scored'}; if (over) return {win: true, stars: over === 'int' || over === 'downs' ? 3 : 2, msg: 'Stopped'}; return null; }
   }
   return over ? {win: false, msg: overMsg(over)} : null;
 }
@@ -2203,7 +2230,7 @@ function startKick(dist, done, label) {
   $('callSheet').hidden = true;
   setControls();
   setHUD();
-  hint('Swipe up to kick. Longer = more power. Angle = aim.');
+  hint(kick.wind ? `Swipe up to kick. Longer = more power. Aim a little ${(kick.wind > 0) === (cam.dir > 0) ? 'left' : 'right'}: the wind pushes it ${(kick.wind > 0) === (cam.dir > 0) ? 'right' : 'left'}.` : 'Swipe up to kick. Longer = more power. Angle = aim. No wind.');
 }
 function kickSwipe(dx, dy, dur) {
   if (phase !== 'kick' || !kick) return;
@@ -2666,6 +2693,8 @@ function autoSnap() { autoT += 1 / 60; if (autoT > 0.4) { autoT = 0; snap(); } }
 
 /* test hooks */
 E.debug = () => ({phase, D, PL, GM, players, ball, cam, user});
+E.kickState = () => kick;
+E.kickSwipeTest = (dx, dy, dur) => kickSwipe(dx, dy, dur);
 E.pause = () => { const b = $('pauseBtn'); if (b && b.onclick && GM && phase !== 'modal') b.onclick(); };
 E.pickPlay = (id) => { const b = document.querySelector(`#callSheet [data-id="${id}"]`); if (b) b.click(); };
 }

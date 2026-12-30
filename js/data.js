@@ -4,7 +4,7 @@ window.G = window.G || {};
 const G = window.G;
 
 /* seeded random (mulberry32) */
-G.VERSION = '1.8';
+G.VERSION = '1.9';
 G.rng = seed => {
   let s = (seed >>> 0) || 1;
   return () => {
