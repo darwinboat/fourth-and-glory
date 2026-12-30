@@ -104,7 +104,7 @@ G.helpHTML = () => `<h2 class="help-title">How to play</h2><div class="help">
   <div><i>${HI.pass}</i><p><b>Pass</b>Press Snap, then tap a receiver's number. <em class="g">Green</em> is open, <em class="y">yellow</em> is risky, <em class="r">red</em> is covered.</p></div>
   <div><i>${HI.run}</i><p><b>Run</b>After the handoff, steer toward gaps. When a defender is close, press Juke, Spin or Truck.</p></div>
   <div><i>${HI.def}</i><p><b>Defend</b>Tap a defender to control him, then press Ready. His buttons depend on his position. <b>Linemen:</b> Tackle, Swat a pass at the line, Rip past a blocker. <b>Linebackers:</b> Tackle, Big Hit, Swat. <b>Defensive backs:</b> Tackle, Pick off a pass, Big Hit. A Big Hit can knock the ball loose, but a miss puts you on the ground. Switch jumps to the player nearest the ball.</p></div>
-  <div><i>${HI.kick}</i><p><b>Kick</b>Swipe up from the bottom. A longer swipe kicks harder: green on the meter is enough, red is too much. Mind the wind.</p></div>
+  <div><i>${HI.kick}</i><p><b>Kick</b>Swipe up from the bottom. A longer swipe kicks harder: green on the meter is enough, red is too much. Mind the wind. After a touchdown, kick the extra point or go for two from the 2-yard line. After you score, kick off deep or try an onside kick: stop the marker in the green zone to get the ball back.</p></div>
   <div><i>${HI.coach}</i><p><b>Stuck on a call?</b>Tap Coach suggests on the play screen, or Repeat last to run the same play again.</p></div>
 </div>
 <h3 class="help-h">Building your team</h3>

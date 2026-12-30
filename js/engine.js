@@ -756,8 +756,9 @@ function nextSegment() {
   const side = GM.segs[GM.seg];
   const r = Math.random;
   const inOT = GM.ot > 0 && GM.seg >= GM.segs.length - 2;
-  if (side === 'off') beginDrive({side: 'off', on: inOT ? 50 : 25 + Math.round(r() * 20), down: 1, togo: 10});
-  else beginDrive({side: 'def', on: inOT ? 50 : 45 + Math.round(r() * 20), down: 1, togo: 10});
+  const st = GM.nextStart; GM.nextStart = null;
+  if (side === 'off') beginDrive({side: 'off', on: st ? st.on : inOT ? 50 : 25 + Math.round(r() * 20), down: 1, togo: 10});
+  else beginDrive({side: 'def', on: st ? st.on : inOT ? 50 : 45 + Math.round(r() * 20), down: 1, togo: 10});
 }
 const newStat = () => ({maxGain: -99, maxPass: -99, maxRun: -99, firsts: 0, td: false, fg: false, ints: 0});
 function beginDrive(c) {
@@ -867,6 +868,8 @@ function showCallSheet() {
   const off = D.side === 'off';
   const fgDist = 110 - D.los + 17;
   const fourth = off && D.down === 4 && !ev;
+  const lastOff = GM.mode === 'game' && !GM.segs.slice(GM.seg + 1).includes('off');
+  const fgNow = off && !ev && !fourth && !D.tryPlay && lastOff && fgDist <= 55;
   if (ev && ev.runOnly) tab = 'run';
   if (ev && ev.passOnly) tab = 'pass';
   const draw = () => {
@@ -886,7 +889,9 @@ function showCallSheet() {
       ${fourth ? `<div class="fourth">
         ${fgDist <= 63 ? `<button class="sp" data-sp="fg"><b>Field goal</b><span>${fgDist} yards</span></button>` : ''}
         <button class="sp" data-sp="punt"><b>Punt</b><span>End the drive</span></button>
-        <span>or go for it:</span></div>` : ''}
+        <span>or go for it:</span></div>` : fgNow ? `<div class="fourth">
+        <button class="sp" data-sp="fg"><b>Field goal</b><span>${fgDist} yards, kick it now</span></button>
+        <span>Last drive: kick on any down, or run a play:</span></div>` : ''}
       ${G.S.opts.hint && !(G.S.seen && G.S.seen.call) && !E.auto ? `<div class="cs-tipbox"><span>💡 Not sure what to call? Tap <b>Coach suggests</b>. The gold star marks the coach's pick.</span><button data-tipok>Got it</button></div>` : ''}
       <div class="quick">
         <button class="qk coach" data-id="${cp.id}"><i>★</i><span><small>Coach suggests</small><b>${G.esc(cp.name)}</b></span></button>
@@ -916,6 +921,7 @@ function showCallSheet() {
   setControls();
 }
 function situation() {
+  if (D.tryPlay) return 'Two-point try · ' + spotName(D.los);
   const ord = ['1st', '2nd', '3rd', '4th'][D.down - 1] || '4th';
   const togo = D.goal ? 'goal' : D.togo < 1 ? 'inches' : Math.round(D.togo);
   return `${ord} & ${togo} · ${spotName(D.los)}`;
@@ -1701,6 +1707,16 @@ function endPlay(kind, spotY, label, tackler) {
   let gain = 0;
   let over = null;
   G.sfx && G.sfx('whistle');
+  if (D.tryPlay) {
+    const good = kind === 'td', mine = D.side === 'off';
+    D.tryPlay = false;
+    banner(good ? 'Two-point try is good' : 'Two-point try fails', 1.8, good === mine ? 'good' : 'bad');
+    if (good && mine) celebrate([GM.us.team.c1, GM.us.team.c2, '#ffffff', '#ffd23f']);
+    G.sfx && G.sfx(good === mine ? 'cheer' : 'boo');
+    setHUD(); setControls();
+    later(1.9, () => endDrive('td', {pts: good ? 2 : 0, text: good ? ', two-point try good' : ', two-point try failed'}));
+    return;
+  }
   if (kind === 'td') {
     gain = 110 - los; st.td = true; over = 'td';
     msg = 'Touchdown'; tone = D.side === 'off' ? 'good' : 'bad';
@@ -1772,7 +1788,7 @@ function eventCheck(over) {
 }
 const overMsg = o => ({int: 'Intercepted', downs: 'Turnover on downs', clock: 'Out of time', plays: 'Out of plays', safety: 'Safety', punt: 'Punted', fgmiss: 'Missed field goal', fg: 'Settled for a field goal'})[o] || 'Drive over';
 
-function endDrive(res) {
+function endDrive(res, tryRes) {
   // res: td | fg | fgmiss | punt | int | downs | safety | clock | plays
   if (GM.mode === 'event') {
     const e = eventCheck(res === 'fg' ? 'fg' : res) || {win: false, msg: overMsg(res)};
@@ -1780,26 +1796,128 @@ function endDrive(res) {
     return finishEvent(e.win, e.stars, e.msg);
   }
   const off = D.side === 'off';
-  let pts = 0, text = '';
-  if (res === 'td') {
-    const k = (off ? GM.us : GM.them).slots.K.a;
-    const xp = Math.random() < 0.9 + k.KAC * 0.001;
-    pts = 6 + (xp ? 1 : 0);
-    text = 'Touchdown' + (xp ? ', extra point good' : ', extra point missed');
-  } else if (res === 'fg') { pts = 3; text = 'Field goal'; }
+  if (res === 'td' && !tryRes) return conversion(off);
+  let pts = 0, text = '', shown = 0;
+  if (res === 'td') { pts = tryRes.pts; shown = 6 + tryRes.pts; text = 'Touchdown' + tryRes.text; }
+  else if (res === 'fg') { pts = 3; shown = 3; text = 'Field goal'; }
   else if (res === 'safety') { text = 'Safety'; if (off) GM.score.them += 2; else GM.score.us += 2; }
   else text = overMsg(res);
   if (off) GM.score.us += pts; else GM.score.them += pts;
-  GM.log.push({side: D.side, res, pts});
+  GM.log.push({side: D.side, res, pts: shown || (res === 'safety' ? 2 : 0)});
   (E.drives = E.drives || []).push({side: D.side, res, start: D.start, plays: D.plays});
   setHUD();
   phase = 'modal';
+  const ko = res === 'td' || res === 'fg' ? kickoff(off) : null;
   const last = GM.seg >= GM.segs.length - 1 && !(GM.score.us === GM.score.them && GM.ot < 1);
   const nextSide = GM.segs[GM.seg + 1];
-  modal(`<div class="drv ${pts ? (off ? 'good' : 'bad') : (off ? 'meh' : 'good')}">${off ? 'Your drive' : 'Their drive'}: <b>${G.esc(text)}</b>${pts ? ` (+${pts})` : ''}</div>
-    ${scoreLine()}
-    <p class="muted">${last ? 'That was the last drive you play.' : `Next: ${nextSide === 'off' ? 'your offense takes the field' : 'your defense takes the field'}.`}</p>`,
-    [{t: last ? 'Final score' : 'Continue', cls: 'go', f: nextSegment}]);
+  const head = `<div class="drv ${shown ? (off ? 'good' : 'bad') : (off ? 'meh' : 'good')}">${off ? 'Your drive' : 'Their drive'}: <b>${G.esc(text)}</b>${shown ? ` (+${shown})` : ''}</div>
+    ${scoreLine()}`;
+  if (ko && ko.user) {
+    modal(`${head}<p class="muted">${ko.last ? 'You still trail and time is running out. An onside kick is your last chance to get the ball back.' : 'Kick off: kick it deep, or try an onside kick to get the ball right back. If they recover it, they start with great field position.'}</p>`,
+      ko.last ? [{t: 'Kick deep, end game', cls: 'alt', f: nextSegment}, {t: 'Onside kick', cls: 'go', f: onsideKick}]
+        : [{t: 'Onside kick', cls: 'alt', f: onsideKick}, {t: 'Kick deep', cls: 'go', f: nextSegment}]);
+    return;
+  }
+  const after = GM.seg >= GM.segs.length - 1 && !(GM.score.us === GM.score.them && GM.ot < 1);
+  const nside = GM.segs[GM.seg + 1];
+  modal(`${head}${ko && ko.msg ? `<p class="ko ${ko.rec ? 'bad' : 'good'}">${ko.msg}</p>` : ''}
+    <p class="muted">${after ? 'That was the last drive you play.' : !nside ? 'Tied! Overtime is next: one drive each, your offense first.' : `Next: ${nside === 'off' ? 'your offense takes the field' : 'your defense takes the field'}.`}</p>`,
+    [{t: after ? 'Final score' : 'Continue', cls: 'go', f: nextSegment}]);
+}
+
+/* ---------------- special teams ---------------- */
+const lateGame = () => GM.seg >= GM.segs.length - 2;
+const inOvertime = () => GM.ot > 0 && GM.seg >= GM.segs.length - 2;
+// after a touchdown: go for two when the margin it leaves says so
+const twoChart = lead => [-10, -5, -2, 1, 5].includes(lead);
+function conversion(off) {
+  if (off) GM.score.us += 6; else GM.score.them += 6;
+  setHUD();
+  phase = 'modal';
+  const lead = off ? GM.score.us - GM.score.them : GM.score.them - GM.score.us;
+  if (off) {
+    const two = lateGame() && twoChart(lead);
+    modal(`<h2 class="win">Touchdown!</h2>${scoreLine()}
+      <p>Kick the extra point for 1, or run one play from the 2-yard line for 2.</p>
+      ${two ? `<p class="coach-say">★ Coach: go for two. ${lead < 0 ? `You trail by ${-lead}.` : `You lead by ${lead}.`}</p>` : ''}`,
+      [{t: 'Go for two', cls: two ? 'go' : 'alt', f: () => startTry('off')}, {t: 'Extra point', cls: two ? 'alt' : 'go', f: () => {
+        startKick(33, made => endDrive('td', {pts: made ? 1 : 0, text: made ? ', extra point good' : ', extra point missed'}), 'Extra point');
+      }}]);
+    return;
+  }
+  const go2 = !inOvertime() && (lateGame() && twoChart(lead) || Math.random() < 0.04);
+  if (!go2) {
+    const k = GM.them.slots.K.a;
+    const xp = Math.random() < 0.9 + k.KAC * 0.001;
+    return endDrive('td', {pts: xp ? 1 : 0, text: xp ? ', extra point good' : ', extra point missed'});
+  }
+  modal(`<h2>They're going for two</h2>${scoreLine()}<p>One play from your 2-yard line. Stop it and they get nothing.</p>`,
+    [{t: 'Defend it', cls: 'go', f: () => startTry('def')}]);
+}
+function startTry(side) {
+  D.tryPlay = true; D.down = 1; D.togo = 2; D.los = 108; D.firstY = 110; D.goal = true;
+  D.plays = 0; D.maxPlays = null; D.stat = newStat();
+  cam.dir = side === 'off' ? 1 : -1;
+  setHUD();
+  openCall();
+}
+// after a score: who kicks off, and does anyone try an onside kick?
+function kickoff(off) {
+  if (GM.mode !== 'game' || inOvertime()) return null;
+  const hasNext = GM.seg < GM.segs.length - 1;
+  if (off) {
+    if (!hasNext && GM.score.us >= GM.score.them) return null;
+    return {user: true, last: !hasNext};
+  }
+  // they scored: late and still behind, they try one
+  if (!(lateGame() && GM.score.them < GM.score.us)) return null;
+  const rec = Math.random() < 0.22;
+  const r = Math.random;
+  if (rec) { GM.segs.splice(GM.seg + 1, 0, 'def'); GM.nextStart = {on: 51 + Math.round(r() * 4)}; }
+  else if (hasNext) GM.nextStart = {on: 55 + Math.round(r() * 4)};
+  return {rec, msg: rec ? 'They tried an onside kick and got it back! Your defense goes back out.' : `They tried an onside kick. Your team recovered it${hasNext ? ' near midfield.' : '. Game over.'}`};
+}
+function onsideKick() {
+  phase = 'modal';
+  const k = GM.us.slots.K.a;
+  const period = 1.05 + k.KAC / 250;
+  const t0 = performance.now();
+  modal(`<h2>Onside kick</h2><p>Tap <b>Kick</b> when the marker is in the green zone. The closer to the middle, the better your chance to recover it.</p>
+    <div class="onside"><span class="os-zone"></span><span class="os-best"></span><i class="os-needle"></i><small class="os-l">Too short</small><small class="os-r">Too far</small></div>`,
+    [{t: 'Kick', cls: 'go', f: () => {
+      const u = ((performance.now() - t0) / 1000 / period) % 1, x = u < 0.5 ? u * 2 : 2 - u * 2;
+      onsideResult(x);
+    }}]);
+  const nd = $('gameModal').querySelector('.os-needle');
+  const tick = () => {
+    if (!nd.isConnected) return;
+    const u = ((performance.now() - t0) / 1000 / period) % 1, x = u < 0.5 ? u * 2 : 2 - u * 2;
+    nd.style.left = (x * 100) + '%';
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+E.onsideOdds = x => { const k = GM ? GM.us.slots.K.a : {KAC: 70}; const q = Math.abs(x - 0.5) <= 0.1 ? 1 - Math.abs(x - 0.5) / 0.1 : 0; return x > 0.92 || x < 0.08 ? 0 : G.clamp(0.12 + 0.36 * q + (k.KAC - 70) * 0.002, 0.05, 0.55) * (q > 0 ? 1 : 0.5); };
+function onsideResult(x) {
+  const hasNext = GM.seg < GM.segs.length - 1;
+  const p = E.onsideOdds(x);
+  const rec = Math.random() < p;
+  const r = Math.random;
+  G.sfx && G.sfx('kick');
+  let msg;
+  if (rec) {
+    GM.segs.splice(GM.seg + 1, 0, 'off');
+    GM.nextStart = {on: 45 + Math.round(r() * 4)};
+    msg = 'Your team fights for the bouncing ball and comes up with it. Your offense is back on the field near midfield.';
+    celebrate([GM.us.team.c1, GM.us.team.c2, '#ffffff', '#ffd23f']);
+  } else {
+    if (hasNext) GM.nextStart = {on: x > 0.92 ? 46 : 40 + Math.round(r() * 5)};
+    msg = (x > 0.92 ? 'Too far: it rolled straight to them.' : x < 0.08 ? "Too short: it didn't go the 10 yards." : 'They fall on it.') + (hasNext ? ' They start in your half of the field.' : ' That ends the game.');
+  }
+  G.sfx && G.sfx(rec ? 'cheer' : 'boo');
+  banner(rec ? 'Onside kick recovered!' : 'Onside kick fails', 1.6, rec ? 'good' : 'bad');
+  later(0.9, () => modal(`<h2 class="${rec ? 'win' : 'loss'}">${rec ? 'Recovered!' : 'They recovered it'}</h2>${scoreLine()}<p>${msg}</p><p class="muted">Your chance with that kick: ${Math.round(p * 100)}%</p>`,
+    [{t: !rec && !hasNext ? 'Final score' : 'Continue', cls: 'go', f: nextSegment}]));
 }
 function scoreLine() {
   return `<div class="score"><span style="--c1:${GM.us.team.c1};--c2:${GM.us.team.c2}"><i>${GM.us.id}</i><b>${GM.score.us}</b></span><em>${GM.mode === 'game' ? quarter() : ''}</em><span style="--c1:${GM.them.team.c1};--c2:${GM.them.team.c2}"><b>${GM.score.them}</b><i>${GM.them.id}</i></span></div>`;
@@ -1854,12 +1972,12 @@ E.quit = () => {
 };
 
 /* ---------------- kicking ---------------- */
-function startKick(dist, done) {
+function startKick(dist, done, label) {
   phase = 'kick';
   const los = 127 - dist;
   D.los = los;
   const k = (D.side === 'off' ? GM.us : GM.them).slots.K;
-  kick = {dist, done, y0: los - 7, wind: Math.round((Math.random() * 2 - 1) * 12), k, swipe: null, ball: null};
+  kick = {dist, done, label, y0: los - 7, wind: Math.round((Math.random() * 2 - 1) * 12), k, swipe: null, ball: null};
   // line up a kick formation
   players = [];
   const offT = GM.us, defT = GM.them;
@@ -1938,7 +2056,7 @@ function drawKickUI(t) {
   const bx = 12, by = H - 66 - (portrait() ? 10 : 0);
   ctx.fillStyle = 'rgba(6,16,11,0.78)'; rrect(bx, by, 132, 52, 10); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.font = '800 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(`${kick.dist}-yard attempt`, bx + 10, by + 21);
+  ctx.fillText(kick.label ? `${kick.label} · ${kick.dist} yds` : `${kick.dist}-yard attempt`, bx + 10, by + 21);
   ctx.fillStyle = w === 0 ? '#9fd8b8' : '#ffd23f';
   ctx.fillText(`Wind ${Math.abs(w)} mph ${w === 0 ? '' : w > 0 ? '→' : '←'}`, bx + 10, by + 42);
   // wind streaks
@@ -2009,7 +2127,7 @@ function setHUD() {
   $('sbUs').innerHTML = `<i style="background:${GM.us.team.c1};color:${GM.us.team.c2}">${GM.us.id}</i><b>${GM.score.us}</b>`;
   $('sbThem').innerHTML = `<b>${GM.score.them}</b><i style="background:${GM.them.team.c1};color:${GM.them.team.c2}">${GM.them.id}</i>`;
   $('sbMid').textContent = GM.mode === 'game' ? quarter() : 'Challenge';
-  $('sbSit').textContent = D && phase !== 'kick' && phase !== 'kickfly' ? situation() : kick ? kick.dist + '-yard field goal' : '';
+  $('sbSit').textContent = D && phase !== 'kick' && phase !== 'kickfly' ? situation() : kick ? (kick.label || kick.dist + '-yard field goal') : '';
   const ck = $('sbClock');
   if (D && D.clock != null) { ck.hidden = false; const s = Math.ceil(D.clock); ck.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); ck.classList.toggle('low', s <= 10); }
   else ck.hidden = true;

@@ -1,7 +1,7 @@
 /* Fourth & Glory: offline support for the Home Screen app.
    The game's own files are always checked with GitHub first (a quick "has it changed?" request),
    so updates arrive as soon as you're online; the saved copy is used offline. */
-const CACHE = 'fourth-glory-v5';
+const CACHE = 'fourth-glory-v6';
 const CORE = ['./', 'index.html', 'js/data.js', 'js/career.js', 'js/state.js', 'js/modes.js', 'js/engine.js', 'js/ui.js', 'js/play.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {

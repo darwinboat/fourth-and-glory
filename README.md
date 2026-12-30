@@ -23,6 +23,13 @@ The buttons on defense depend on the player you control:
 
 A Big Hit can knock the ball loose from a receiver or force a fumble, but a miss leaves your player on the ground. Switch jumps to the defender nearest the ball, and the buttons change with him.
 
+## Special teams
+
+- **After a touchdown:** kick the extra point (swipe to kick, like a field goal) or go for two with one play from the 2-yard line. Late in a close game, the coach tells you when the score calls for two.
+- **Field goals:** offered on 4th down in range, and on any down during your last drive.
+- **Kickoffs:** after you score, kick deep or try an onside kick. Stop the marker in the green zone to get the ball back near midfield; if they recover it, they start in your half of the field.
+- **Their side:** opponents go for two when the score calls for it and try onside kicks when they trail late. Stop a two-point try and they get nothing.
+
 ## Game modes
 
 Tap **Play** in the side menu to see every mode.
