@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Fourth & Glory</title>
-<meta name="claude:search" content="Fourth & Glory is an original mobile football game with touch controls. You collect player cards, open packs in a store, buy and sell on an auction house, build a lineup, play seasons with playoffs, and take on live event challenges. Game modes include The Climb, a seven-chapter career story where you create a player and take him from high school to the Glory Bowl with story scenes and choices; a ranked Ladder of quick games; a ten-round Gauntlet where one loss ends the run; and Milestones with rewards. It has a lit night stadium with a behind-the-play field view, detailed players, confetti on touchdowns, coach play suggestions, first-time tips, a How to play guide, a full-screen mode for phones and save codes to move progress to a Home Screen copy. It plays sideways only, with a side menu and two-pane screens built for a phone held in landscape.">
+<meta name="claude:search" content="Fourth & Glory is an original mobile football game with touch controls. You collect player cards, open packs in a store, buy and sell on an auction house, build a lineup, play seasons with playoffs, and take on live event challenges. Game modes include The Climb, a seven-chapter career story where you create a player and take him from high school to the Glory Bowl with story scenes and choices; a ranked Ladder of quick games; a ten-round Gauntlet where one loss ends the run; and Milestones with rewards. On defense each position has its own buttons: linemen can swat passes at the line and rip past blockers, linebackers deliver big hits, and defensive backs can jump routes for interceptions. It has a lit night stadium with a behind-the-play field view, detailed players, confetti on touchdowns, coach play suggestions, first-time tips, a How to play guide, a full-screen mode for phones and save codes to move progress to a Home Screen copy. It plays sideways only, with a side menu and two-pane screens built for a phone held in landscape.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1710">
 <link rel="manifest" href="manifest.webmanifest">
@@ -305,6 +305,12 @@ textarea.code:focus{outline:2px solid var(--gold)}
 .cb.snap{background:var(--acc);color:#1b0a02;border-color:#ffb58f}
 .cb.small{min-height:44px;font-size:16px}
 .cb.mv{min-width:86px}
+.cpos{pointer-events:none!important;padding:5px 9px;border-radius:10px;background:rgba(5,14,9,.82);font:700 13px/1 var(--hd);letter-spacing:.04em;color:#cfe0d4;white-space:nowrap}
+.cb.a-hit{border-color:#ff8a5b;color:#ffd2bf}
+.cb.a-pick{border-color:#4cc9f0;color:#d4f3ff}
+.cb.a-rip{border-color:#b388eb;color:#eadcff}
+.cb.a-swat{border-color:rgba(76,201,240,.6)}
+@media (max-height:420px){#ctrl{gap:8px}.cb.mv{min-height:52px;min-width:96px}.cb.small{min-height:40px}}
 .rcv{display:grid;grid-template-columns:auto;gap:8px}
 .rc{width:56px;height:56px;min-width:0;padding:0;border-radius:50%;background:var(--bc);color:#0b1a12;border:3px solid #0b1a12;font-size:30px;display:grid;place-items:center;align-content:center;gap:0;box-shadow:0 3px 10px rgba(0,0,0,.4)}
 .rc small{font:800 12px/1 var(--hd)}
@@ -802,13 +808,13 @@ textarea.code:focus{outline:2px solid var(--gold)}
 <div id="opener" hidden></div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="js/data.js?v=1.5"></script>
-<script src="js/career.js?v=1.5"></script>
-<script src="js/state.js?v=1.5"></script>
-<script src="js/modes.js?v=1.5"></script>
-<script src="js/engine.js?v=1.5"></script>
-<script src="js/ui.js?v=1.5"></script>
-<script src="js/play.js?v=1.5"></script>
+<script src="js/data.js?v=1.6"></script>
+<script src="js/career.js?v=1.6"></script>
+<script src="js/state.js?v=1.6"></script>
+<script src="js/modes.js?v=1.6"></script>
+<script src="js/engine.js?v=1.6"></script>
+<script src="js/ui.js?v=1.6"></script>
+<script src="js/play.js?v=1.6"></script>
 <script>
 // offline support when the game runs on its own site (not inside Claude)
 try {

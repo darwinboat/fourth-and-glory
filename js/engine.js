@@ -647,7 +647,7 @@ function render(t) {
   }
   drawConfetti();
 }
-const floatText = (txt, x, y, c) => fxs.push({txt, x, y, z: 2.6, t: 0, life: 1.1, c: c || '#fff'});
+const floatText = (txt, x, y, c) => { if (E.trace) E.trace.push(txt); fxs.push({txt, x, y, z: 2.6, t: 0, life: 1.1, c: c || '#fff'}); };
 
 /* ---------------- players ---------------- */
 function mk(side, role, info, x, y) {
@@ -675,6 +675,7 @@ function integrate(p, dt) {
   if (p.mv && p.mv.k === 'spin') sp *= 0.82;
   if (p.slow > 0) { sp *= 0.55; p.slow -= dt; }
   if (p.pur) { sp *= 1.05; p.pur = 0; }
+  if (p.burst > 0) { sp *= 1.25; p.burst -= dt; }
   let tx = p.dx * sp, ty = p.dy * sp;
   if (p.stun > 0) { tx = 0; ty = 0; }
   if (p.eng) { tx *= p.engMul; ty *= p.engMul; }
@@ -1125,8 +1126,13 @@ function step(dt) {
     if (p.cool > 0) p.cool -= dt;
     if (p.immune > 0) p.immune -= dt;
     if (p.mvCool > 0) p.mvCool -= dt;
+    if (p.actCool > 0) p.actCool -= dt;
+    if (p.ripCool > 0) p.ripCool -= dt;
+    if (p.pick > 0) p.pick -= dt;
+    if (p.hitT > 0) { p.hitT -= dt; if (p.hitT <= 0 && p.hitWhiff) { p.hitWhiff = false; if (p.stun <= 0) { p.stun = 1.1; p.down = true; floatText('Whiffed', p.x, p.y, '#ffd23f'); } } }
     if (p.mv) { p.mv.t -= dt; if (p.mv.t <= 0) p.mv = null; }
     if (p.stun > 0) { p.stun -= dt; p.dx = p.dy = 0; if (p.stun <= 0) p.down = false; continue; }
+    if (p === user && userControls() && aimFor(p)) continue;
     if (p === user && userControls() && driveByStick(p)) continue;
     if (p.side === 'O') thinkO(p, dt); else thinkD(p, dt);
   }
@@ -1502,7 +1508,7 @@ function throwTo(r) {
   const ang = Math.random() * Math.PI * 2, mag = err * Math.sqrt(Math.random());
   tx += Math.cos(ang) * mag; ty += Math.sin(ang) * mag;
   ty = Math.min(ty, 121);
-  ball.state = 'air'; ball.holder = null; ball.target = r;
+  ball.state = 'air'; ball.holder = null; ball.target = r; ball.batTry = false;
   ball.from = {x: qb.x, y: qb.y}; ball.tx = tx; ball.ty = ty; ball.t = 0; ball.T = T;
   ball.apex = 1.0 + d * 0.085; ball.x = qb.x; ball.y = qb.y; ball.z = 2; ball.trail = [];
   G.sfx && G.sfx('throw');
@@ -1525,6 +1531,13 @@ function updateBall(dt) {
   }
   if (ball.state === 'air') {
     ball.t += dt; PL.tSinceThrow += dt;
+    if (!ball.batTry && ball.t < 0.22 && user && user.side === 'D' && user.swat > 0 && user.stun <= 0 && DGROUP(user.role) === 'dl' && hyp(user.x - ball.from.x, user.y - ball.from.y) < 2.6) {
+      ball.batTry = true;
+      if (Math.random() < G.clamp(0.55 + (user.a.PRS - 70) * 0.005, 0.35, 0.8)) {
+        floatText('Batted down', user.x, user.y, '#4cc9f0'); G.sfx && G.sfx('thud');
+        return endPlay('inc', PL.los, 'Batted at the line');
+      }
+    }
     const k = Math.min(1, ball.t / ball.T);
     ball.x = ball.from.x + (ball.tx - ball.from.x) * k;
     ball.y = ball.from.y + (ball.ty - ball.from.y) * k;
@@ -1541,6 +1554,24 @@ function updateBall(dt) {
 function resolveCatch() {
   const bx = ball.tx, by = ball.ty;
   const oob = bx < 0 || bx > FW || by > 120;
+  const ug = user && user.side === 'D' && user.stun <= 0 ? user : null;
+  // Pick: the defensive back jumps the route
+  if (ug && ug.pick > 0 && !oob) {
+    const du = hyp(ug.x - bx, ug.y - by);
+    if (du < 3.0) {
+      ug.pick = 0;
+      const tr = ball.target && !ball.target.down ? hyp(ball.target.x - bx, ball.target.y - by) : 3;
+      const pPick = G.clamp(0.34 + ug.a.CTH * 0.004 + ug.a.COV * 0.002 - du * 0.13 - Math.max(0, 1.2 - tr) * 0.12, 0.1, 0.85);
+      if (Math.random() < pPick) {
+        ug.look = null; PL.int = ug;
+        floatText('Picked off!', ug.x, ug.y, '#4cc9f0'); shake = 4;
+        G.sfx && G.sfx('cheer');
+        return endPlay('int', PL.los, 'Picked off');
+      }
+      ug.stun = 0.7; ug.down = Math.random() < 0.5;
+      floatText('Missed it', ug.x, ug.y, '#ffd23f');
+    }
+  }
   let rec = null, rd = 1.7, df = null, dd = 1.7;
   for (const p of players) {
     if (p.stun > 0 || p.down) continue;
@@ -1550,7 +1581,10 @@ function resolveCatch() {
   }
   let swat = 0;
   if (df && df === user && user.swat > 0) swat = 1;
-  if (user && user.side === 'D' && user.swat > 0 && hyp(user.x - bx, user.y - by) < 2.3) { df = user; dd = Math.min(dd, hyp(user.x - bx, user.y - by)); swat = 1; }
+  if (user && user.side === 'D' && user.swat > 0 && user.stun <= 0 && hyp(user.x - bx, user.y - by) < 2.3) { df = user; dd = Math.min(dd, hyp(user.x - bx, user.y - by)); swat = 1; }
+  // Big Hit as the ball arrives can jar it loose
+  let jar = null;
+  if (ug && ug.stun <= 0 && ug.hitT > 0 && rec && (dist(ug, rec) < 2.2 || (rec === ball.target && ug.hitMin < 1.6))) { jar = ug; ug.hitWhiff = false; ug.hitT = 0; }
   if (oob) { if (rec) floatText('Out of bounds', bx, by); return endPlay('inc', PL.los, 'Incomplete'); }
   if (!rec && !df) return endPlay('inc', PL.los, 'Incomplete');
   let pCatch = rec ? G.clamp(0.66 + rec.a.CTH * 0.004 - rd * 0.12, 0.2, 0.97) : 0;
@@ -1558,9 +1592,10 @@ function resolveCatch() {
   if (df) {
     const contest = G.clamp((1.7 - dd) / 1.7, 0, 1) * (0.4 + df.a.COV * 0.004) + swat * 0.3;
     pCatch *= (1 - Math.min(0.85, contest * 0.65));
-    if (!rec || dd < rd - 0.25) pInt = G.clamp(0.1 + df.a.CTH * 0.0045 - dd * 0.1, 0.04, 0.6) * (swat ? 1.25 : 1);
+    if (!rec || dd < rd - 0.25) pInt = G.clamp(0.1 + df.a.CTH * 0.0045 - dd * 0.1, 0.04, 0.6) * (swat ? 0.55 : 1);
     else pInt = contest * 0.06;
   }
+  if (jar) pCatch *= G.clamp(0.55 - (jar.a.STR - rec.a.CTH) * 0.004, 0.25, 0.7);
   const r1 = Math.random();
   if (r1 < pInt) {
     df.look = null;
@@ -1570,7 +1605,7 @@ function resolveCatch() {
   }
   if (rec && Math.random() < pCatch) {
     ball.state = 'held'; ball.holder = rec;
-    PL.caught = true; PL.catchY = rec.y;
+    PL.caught = true; PL.catchY = rec.y; PL.catchAt = PL.t;
     rec.wps = null;
     if (D.side === 'off') user = rec; else autoSwitch();
     G.sfx && G.sfx('catch');
@@ -1579,7 +1614,13 @@ function resolveCatch() {
     setControls();
     return;
   }
-  endPlay('inc', PL.los, df && dd < 1.4 ? 'Broken up' : 'Incomplete');
+  if (jar) {
+    rec.stun = 1.4; rec.down = true; jar.stun = 0.8; jar.down = Math.random() < 0.5;
+    shake = 7; vibrate(30); turf(rec.x, rec.y, 16, 5);
+    floatText('Jarred loose', rec.x, rec.y, '#ff8a5b'); G.sfx && G.sfx('hit');
+    return endPlay('inc', PL.los, 'Big hit, jarred loose');
+  }
+  endPlay('inc', PL.los, df && dd < 1.4 ? (swat ? 'Swatted away' : 'Broken up') : 'Incomplete');
 }
 
 /* contact & tackling */
@@ -1593,7 +1634,8 @@ function contacts(dt) {
   for (const d of defs()) {
     if (d.stun > 0 || d.cool > 0) continue;
     const dd = dist(d, c);
-    const reach = d.dive > 0 ? 2.1 : 1.05;
+    const hit = d.hitT > 0 && d === user;
+    const reach = d.dive > 0 ? 2.1 : hit ? 1.9 : 1.05;
     if (dd > reach) continue;
     if (d.eng && dd > 0.6) continue;
     d.cool = 0.5;
@@ -1605,6 +1647,12 @@ function contacts(dt) {
     if (c.mv && c.mv.k === 'truck') p -= 0.34 * G.clamp((ca.STR - d.a.STR + 25) / 45, 0.15, 1);
     if (d.eng) p -= 0.25;
     if (d.dive > 0) p += 0.12;
+    if (hit) {
+      // a committed hit: jukes and spins fool him less, and he counts as close even at full reach
+      p += 0.12 + (d.a.STR - ca.STR) * 0.004; d.hitWhiff = false; d.hitT = 0;
+      if (c.mv && c.mv.k !== 'truck') p += (c.mv.k === 'juke' ? 0.18 : 0.16) * (0.5 + ca.AGI / 200);
+      if (nearby === 0) p += 0.14;
+    }
     p += (nearby - 1) * 0.14;
     const diffAI = GM.mode === 'game' && c.side === 'O' && D.side === 'off' ? [-0.08, 0, 0.05][G.S.opts.diff] : 0;
     p += diffAI;
@@ -1616,12 +1664,23 @@ function contacts(dt) {
       turf(c.x, c.y, big ? 18 : 10, big ? 5 : 3.5);
       if (big) { shake = 7; floatText('Big hit', c.x, c.y, '#ff8a5b'); }
       vibrate(30);
+      // a Big Hit right as the receiver catches it knocks the ball out
+      if (hit && PL.caught && c === ball.holder && PL.t - (PL.catchAt || 0) < 0.45 && Math.random() < 0.55) {
+        floatText('Jarred loose', c.x, c.y, '#ff8a5b');
+        return endPlay('inc', PL.los, 'Big hit, jarred loose');
+      }
+      if (hit && Math.random() < G.clamp(0.22 + (d.a.STR - ca.BTK) * 0.004, 0.1, 0.4)) {
+        shake = 9; floatText('Fumble!', c.x, c.y, '#ff5a5a');
+        if (Math.random() < 0.7) { PL.int = d; G.sfx && G.sfx('cheer'); return endPlay('int', c.y, 'Fumble! Your defense recovers'); }
+        floatText('They recover', c.x, c.y + 1, '#ffd23f');
+      }
       const sack = c.role === 'QB' && !PL.isRun && !PL.thrown && !PL.qbRun;
       const fwd = c.vy > 0 ? Math.min(0.8, c.vy * 0.12) : 0;
       return endPlay(sack ? 'sack' : 'tackle', Math.max(c.y + fwd, PL.isRun || PL.caught || PL.qbRun ? c.y : -99), sack ? 'Sacked' : null, d);
     }
     // broken tackle
-    d.stun = d.dive > 0 ? 1.3 : 0.6; d.down = d.dive > 0 || Math.random() < 0.4;
+    d.stun = hit ? 1.6 : d.dive > 0 ? 1.3 : 0.6; d.down = hit || d.dive > 0 || Math.random() < 0.4;
+    if (hit) floatText('Bounced off', d.x, d.y, '#ffd23f');
     c.slow = 0.18;
     floatText('Broken tackle', c.x, c.y, '#ffd23f');
     turf(c.x, c.y, 8, 3);
@@ -1958,15 +2017,22 @@ function setHUD() {
   pd.textContent = D ? (D.side === 'off' ? 'Your ball' : 'Their ball') : '';
 }
 let ctrlKey = '';
+/* each defensive position group has its own buttons */
+const DGROUP = r => /^(LE|RE|DT)/.test(r) ? 'dl' : /LB$/.test(r) ? 'lb' : 'db';
+const DACTS = {dl: ['tackle', 'swat', 'rip'], lb: ['tackle', 'hit', 'swat'], db: ['tackle', 'pick', 'hit']};
+const ANAME = {tackle: 'Tackle', swat: 'Swat', rip: 'Rip', hit: 'Big Hit', pick: 'Pick'};
+const DPOS = {LE: 'Defensive end', RE: 'Defensive end', DT1: 'Defensive tackle', DT2: 'Defensive tackle', LOLB: 'Outside linebacker', ROLB: 'Outside linebacker', MLB: 'Middle linebacker', CB1: 'Cornerback', CB2: 'Cornerback', FS: 'Free safety', SS: 'Strong safety'};
+const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+E.defButtons = role => DACTS[DGROUP(role)].map(a => ANAME[a]);
 function setControls() {
   const el = $('ctrl');
   let key = phase;
   const c = carrier();
   if (phase === 'live') {
     if (D.side === 'off') key += userIsQB() && canThrow() ? ':qb' + PL.elig.length : user === c ? ':run' : ':wait';
-    else key += ':def';
+    else key += ':def:' + (user ? user.role : '');
   }
-  if (phase === 'pre') key += ':' + D.side;
+  if (phase === 'pre') key += ':' + D.side + (D.side === 'def' && user ? ':' + user.role : '');
   if (key === ctrlKey) return;
   ctrlKey = key;
   let h = '';
@@ -1974,18 +2040,20 @@ function setControls() {
     h = `<button class="cb big snap" data-a="snap">${D.side === 'off' ? 'Snap' : 'Ready'}</button>
          <button class="cb small" data-a="call">${D.side === 'off' ? 'Change play' : 'Change call'}</button>`;
     if (D.side === 'def') h += `<button class="cb small" data-a="switch">Switch player</button>`;
-    hint(D.side === 'off' ? (PL.isRun ? 'Run play: press Snap. After the handoff, drag your thumb to steer.' : 'Pass play: press Snap, then tap a numbered receiver to throw.') : 'Tap any defender to control him, then press Ready.');
+    hint(D.side === 'off' ? (PL.isRun ? 'Run play: press Snap. After the handoff, drag your thumb to steer.' : 'Pass play: press Snap, then tap a numbered receiver to throw.') : `${DPOS[user.role] || 'Defender'}: ${andList(E.defButtons(user.role))}. Tap another defender to switch, then press Ready.`);
     if (D.side === 'off' && PL.isRun) coachTip('preR', 'Running play', 'Press <b>Snap</b>. After the handoff your runner follows his blockers on his own. Drag your thumb anywhere on the field to steer, and press <b>Juke</b>, <b>Spin</b> or <b>Truck</b> when a defender is close.');
     else if (D.side === 'off') coachTip('preP', 'Passing play', 'The dashed lines are the routes. Press <b>Snap</b>, wait a moment, then tap a receiver\'s number. <b style="color:#3ddc97">Green</b> means open, <b style="color:#ffd23f">yellow</b> is risky, <b style="color:#ff5a5a">red</b> is covered.');
-    else coachTip('preD', 'Your defense', 'You control the player with the <b style="color:#4cc9f0">blue ring</b>. Tap any defender to pick him, then press <b>Ready</b>. Drag your thumb to move. Near the ball carrier, press <b>Tackle</b>. If you let go, the coach keeps him playing.');
+    else if (G.S.seen && G.S.seen.preD) coachTip('defBtns', 'Buttons by position', 'Each defender has his own buttons. <b>Linemen</b>: Tackle, Swat a pass at the line, Rip past a blocker. <b>Linebackers</b>: Tackle, Big Hit, Swat. <b>Defensive backs</b>: Tackle, Pick off a pass, Big Hit. A Big Hit can jar the ball loose but misses leave you on the ground.');
+    else coachTip('preD', 'Your defense', 'You control the player with the <b style="color:#4cc9f0">blue ring</b>. Tap any defender to pick him, then press <b>Ready</b>. Drag your thumb to move. His buttons depend on his position: near the ball carrier, press <b>Tackle</b>. If you let go, the coach keeps him playing.');
   } else if (key.startsWith('live:qb')) {
     hint('Tap a receiver to throw. Green = open.');
     openKey = '';
     h = `<div class="rcv">${PL.elig.map((p, i) => `<button class="cb rc" data-a="thr${i}" style="--bc:${OPEN_COL[PL.open ? PL.open[i] : 'pre']}">${i + 1}<small>${p.role === 'HB' ? 'HB' : p.role === 'TE' ? 'TE' : 'WR'}</small></button>`).join('')}</div>`;
   } else if (key === 'live:run') {
     h = `<button class="cb mv" data-a="juke">Juke</button><button class="cb mv" data-a="spin">Spin</button><button class="cb mv" data-a="truck">Truck</button>`;
-  } else if (key === 'live:def') {
-    h = `<button class="cb mv" data-a="tackle">Tackle</button><button class="cb mv" data-a="swat">Swat</button><button class="cb mv" data-a="switch">Switch</button>`;
+  } else if (key.startsWith('live:def')) {
+    const role = user ? user.role : 'MLB';
+    h = `<span class="cpos">${role.replace(/\d$/, '')} · ${DPOS[role] || ''}</span>` + DACTS[DGROUP(role)].map(a => `<button class="cb mv a-${a}" data-a="${a}">${ANAME[a]}</button>`).join('') + `<button class="cb small" data-a="switch">Switch</button>`;
   }
   if (phase !== 'pre' && phase !== 'kick' && !key.startsWith('live:qb')) hint('');
   el.innerHTML = h;
@@ -2008,6 +2076,42 @@ function act(a) {
     return;
   }
   if (a === 'swat' && user && user.side === 'D') { user.swat = 0.6; setTimeout(() => { if (user) user.swat = 0; }, 600); floatText('Swat', user.x, user.y, '#4cc9f0'); }
+  if (!user || user.side !== 'D' || user.stun > 0) return;
+  const g = DGROUP(user.role);
+  if (a === 'rip' && g === 'dl' && !(user.ripCool > 0)) {
+    user.ripCool = 1.2;
+    const b = user.eng;
+    if (b) {
+      const edge = Math.max(user.a.PRS, user.a.BSH) - b.a.BLK;
+      if (Math.random() < G.clamp(0.55 + edge * 0.012, 0.25, 0.9)) {
+        user.eng = null; user.immune = 1.1; user.immuneTo = b; user.helpers = 0; b.stun = 0.45; user.burst = 0.7;
+        floatText('Rip!', user.x, user.y, '#4cc9f0'); G.sfx && G.sfx('whoosh');
+      } else floatText('Held up', user.x, user.y, '#ffd23f');
+    } else { user.burst = 0.5; floatText('Burst', user.x, user.y, '#4cc9f0'); }
+    return;
+  }
+  if (a === 'hit' && g !== 'dl' && !(user.actCool > 0)) {
+    if (user.eng) { user.actCool = 0.4; floatText('Blocked', user.x, user.y, '#ffd23f'); return; }
+    user.actCool = 1.0; user.hitT = 0.5; user.hitWhiff = true; user.cool = 0; user.hitMin = 99;
+    const tg = c || (ball && ball.state === 'air' ? ball.target : null);
+    if (tg) { const dx = tg.x - user.x, dy = tg.y - user.y, l = hyp(dx, dy) || 1; user.vx = dx / l * 10; user.vy = dy / l * 10; }
+    floatText('Big Hit', user.x, user.y, '#ff8a5b');
+    return;
+  }
+  if (a === 'pick' && g === 'db' && !(user.actCool > 0)) {
+    user.actCool = 0.9; user.pick = ball && ball.state === 'air' ? Math.max(0.8, ball.T - ball.t + 0.15) : 0.8;
+    if (ball && ball.state === 'air') { const dx = ball.tx - user.x, dy = ball.ty - user.y, l = hyp(dx, dy) || 1; user.vx = dx / l * 9; user.vy = dy / l * 9; }
+    floatText('Pick', user.x, user.y, '#4cc9f0');
+  }
+}
+/* Big Hit and Pick send your defender hard at the ball for a moment */
+function aimFor(p) {
+  if (p.hitT > 0) {
+    const t = carrier() || (ball && ball.state === 'air' ? ball.target : null);
+    if (t && t.side === 'O') { p.hitMin = Math.min(p.hitMin == null ? 99 : p.hitMin, dist(p, t)); goTo(p, t.x, t.y, 1.3, 0.5); return true; }
+  }
+  if (p.pick > 0 && ball && ball.state === 'air') { goTo(p, ball.tx, ball.ty, 1.25, 0.3); return true; }
+  return false;
 }
 function switchUser(pre) {
   const ds = defs();
@@ -2016,12 +2120,14 @@ function switchUser(pre) {
     const i = order.indexOf(user.role);
     user = PL.Dd[order[(i + 1) % order.length]];
     E.lastDef = user.role;
+    setControls();
     return;
   }
   const tg = carrier() || (ball.state === 'air' ? {x: ball.tx, y: ball.ty} : ball);
   let best = null, bd = 99;
   for (const d of ds) { if (d === user || d.stun > 0) continue; const dd = hyp(d.x - tg.x, d.y - tg.y); if (dd < bd) { bd = dd; best = d; } }
   if (best) user = best;
+  setControls();
 }
 function coachTip(key, title, text, autoHide) {
   if (E.auto || !G.S.opts.hint) return;
@@ -2087,7 +2193,7 @@ function bindInput() {
       // tap a defender to control him
       let best = null, bd = 40;
       for (const p of defs()) { const q = P(p.x, p.y, 1); if (!q) continue; const d = hyp(q.x - e.offsetX, q.y - e.offsetY); if (d < bd) { bd = d; best = p; } }
-      if (best) { user = best; E.lastDef = best.role; return; }
+      if (best) { user = best; E.lastDef = best.role; setControls(); return; }
     }
     if (inp.id != null) return;
     if (e.offsetX > W * 0.62 && phase !== 'live') return;
@@ -2123,9 +2229,11 @@ function bindInput() {
     const k = e.key.toLowerCase();
     if (k === ' ' && phase === 'pre') { e.preventDefault(); snap(); }
     if (/^[1-5]$/.test(k)) act('thr' + (+k - 1));
-    if (k === 'j') act(D && D.side === 'def' ? 'tackle' : 'juke');
-    if (k === 'k') act(D && D.side === 'def' ? 'swat' : 'spin');
-    if (k === 'l') act(D && D.side === 'def' ? 'switch' : 'truck');
+    const da = D && D.side === 'def' && user ? DACTS[DGROUP(user.role)] : null;
+    if (k === 'j') act(da ? da[0] : 'juke');
+    if (k === 'k') act(da ? da[1] : 'spin');
+    if (k === 'l') act(da ? da[2] : 'truck');
+    if (k === 'i' && da) act('switch');
     if (k === 'enter' && phase === 'kick') kickSwipe(0, -H * 0.5, 200);
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });

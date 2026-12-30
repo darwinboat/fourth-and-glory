@@ -13,6 +13,16 @@ Open the site, then add it to your Home Screen so it opens full screen like an a
 
 Progress is saved on the device. To move progress from another copy of the game, open **Settings → Move your progress → Copy code** there, then tap **I have a save code** on the first screen here (or use the same Settings page) and paste it.
 
+## Defense
+
+The buttons on defense depend on the player you control:
+
+- **Linemen:** Tackle, Swat (bat a pass down at the line) and Rip (shed a blocker).
+- **Linebackers:** Tackle, Big Hit and Swat.
+- **Defensive backs:** Tackle, Pick (jump the route and try to intercept) and Big Hit.
+
+A Big Hit can knock the ball loose from a receiver or force a fumble, but a miss leaves your player on the ground. Switch jumps to the defender nearest the ball, and the buttons change with him.
+
 ## Game modes
 
 Tap **Play** in the side menu to see every mode.
