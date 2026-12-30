@@ -140,7 +140,7 @@ const FS = {
     const el = document.documentElement;
     try {
       const r = el.requestFullscreen ? el.requestFullscreen({navigationUI: 'hide'}) : el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null;
-      if (r && r.catch) r.catch(() => {});
+      if (r && r.then) r.then(lockLandscape, () => {});
     } catch (e) {}
   },
   exit() {
@@ -153,6 +153,14 @@ const FS = {
   icon: () => FS.on() ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
 G.fs = FS;
+/* the game is played sideways: hold landscape where the browser allows it (Android full screen or app) */
+function lockLandscape() { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }
+/* turned upright mid-game: pause so nothing happens while the turn-sideways screen shows */
+try {
+  const upright = matchMedia('(orientation: portrait)');
+  const onTurn = () => { if (upright.matches && G.E.running()) G.E.pause(); };
+  upright.addEventListener ? upright.addEventListener('change', onTurn) : upright.addListener(onTurn);
+} catch (e) {}
 const standalone = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) { return false; } })();
 const touchPhone = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 /* on phones the first tap goes full screen, until the person leaves it themselves */
@@ -162,6 +170,7 @@ const autoFS = e => {
   FS.enter();
 };
 window.addEventListener('pointerup', autoFS, true);
+if (standalone) { lockLandscape(); window.addEventListener('pointerup', lockLandscape, {once: true, capture: true}); }
 window.addEventListener('click', autoFS, true);
 const fsChanged = () => {
   if (FS.on()) FS.was = true; else if (FS.was) { FS.was = false; FS.userLeft = true; }
@@ -207,6 +216,7 @@ const backBtn = (to, label) => `<button class="back" data-back="${to}"><svg view
 function render() {
   drawTop();
   $('nav').style.display = G.S.started ? '' : 'none';
+  $('app').classList.toggle('norail', !G.S.started); document.body.classList.toggle('norail', !G.S.started);
   const v = $('view');
   if (!G.S.started) return onboarding(v);
   ({home, season, events, lineup, cards, store, market, sets}[view] || home)(v);
@@ -217,14 +227,18 @@ G.render = render;
 /* ---------------- onboarding ---------------- */
 function onboarding(v) {
   let pick = sub.pick || null;
+  const keep = v.querySelector('.ob .main'), y = keep ? keep.getBoundingClientRect().top : null;
   v.innerHTML = `<div class="ob">
-    <div class="logo stadium"><h1>Fourth <span>&amp;</span> Glory</h1><p>Build a team from player cards. Win seasons. Chase the Glory Bowl.</p></div>
-    <h2>Choose your franchise</h2>
-    <div class="teams">${G.TEAMS.map(t => `<button class="teambtn ${pick === t.id ? 'on' : ''}" data-t="${t.id}">${G.shield(t, 40)}<span><b>${esc(t.city)}</b><b>${esc(t.name)}</b></span></button>`).join('')}</div>
-    <button class="btn go" id="startBtn" ${pick ? '' : 'disabled'} style="width:100%;min-height:56px;font-size:22px">${pick ? 'Start as the ' + esc(G.team(pick).name) : 'Pick a team'}</button>
-    <p class="muted" style="margin:0;text-align:center">You start with a rookie roster, 5,000 coins, 60 gems and a free Gold pack.</p>
-    <button class="btn alt" id="haveCode" style="width:100%">I have a save code</button>
+    <div class="side">
+      <div class="logo stadium"><h1>Fourth <span>&amp;</span> Glory</h1><p>Build a team from player cards. Win seasons. Chase the Glory Bowl.</p></div>
+      <button class="btn go" id="startBtn" ${pick ? '' : 'disabled'} style="width:100%;min-height:54px;font-size:22px">${pick ? 'Start as the ' + esc(G.team(pick).name) : 'Pick a team to start'}</button>
+      <p class="muted" style="margin:0;text-align:center;font-size:14px">You start with a rookie roster, 5,000 coins, 60 gems and a free Gold pack.</p>
+      <button class="btn alt" id="haveCode" style="width:100%">I have a save code</button>
+    </div>
+    <div class="main"><h2>Choose your franchise</h2>
+    <div class="teams">${G.TEAMS.map(t => `<button class="teambtn ${pick === t.id ? 'on' : ''}" data-t="${t.id}">${G.shield(t, 40)}<span><b>${esc(t.city)}</b><b>${esc(t.name)}</b></span></button>`).join('')}</div></div>
   </div>`;
+  if (y != null) { const m = v.querySelector('.ob .main'); v.scrollTop += m.getBoundingClientRect().top - y; }
   $('haveCode').onclick = () => moveSave(true);
   v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { sub.pick = b.dataset.t; G.sfx('tap'); onboarding(v); });
   const sb = $('startBtn');
@@ -270,7 +284,7 @@ function home(v) {
       <ol><li><b>Open your free pack</b> in the Store for new players.</li><li><b>Try Training camp</b> in Events to learn the controls in a minute.</li><li><b>Play your first game</b> with the big orange button.</li></ol>
       <div class="bar-row"><button class="btn alt sm" id="howTo">How to play</button><button class="btn go sm" id="gotIt">Let's go</button></div></div>`
     : nstep ? `<button class="next" id="nextStep"><span class="ni">${nstep.icon}</span><span><small>Next step</small><b>${esc(nstep.t)}</b><span>${esc(nstep.d)}</span></span><span class="go-arrow">›</span></button>` : '';
-  v.innerHTML = `${hero}${guide}
+  v.innerHTML = `<div class="home"><div class="home-hero">${hero}</div><div class="home-main">${guide}
     <div class="grid">
       <button class="tile" data-go="season"><div><h3>Season</h3><p>Schedule, standings and playoffs</p></div><span class="pill">${rec.w}-${rec.l}${rec.t ? '-' + rec.t : ''} record</span></button>
       <button class="tile t-ev" data-go="events"><div><h3>Live events</h3><p>Daily challenges, programs and rewards</p></div>${dailyLeft ? `<span class="pill hot">${dailyLeft} daily left</span>` : `<span class="pill">Dailies done</span>`}</button>
@@ -279,7 +293,7 @@ function home(v) {
       <button class="tile t-ah" data-go="market"><div><h3>Auction house</h3><p>Buy players or list your own</p></div><span class="pill">${G.S.listings.length} listed</span></button>
       <button class="tile t-se" data-go="sets"><div><h3>Sets</h3><p>Trade players and badges for upgrades</p></div><span class="pill">${G.S.items.badge} badges · ${G.S.items.token} tokens</span></button>
       <button class="tile" data-go="cards" style="grid-column:1/-1;min-height:84px"><div><h3>My cards</h3><p>${G.S.cards.length} players in your collection · ${G.S.items.trophy} trophies · ${G.S.stats.titles} titles</p></div></button>
-    </div>`;
+    </div></div></div>`;
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { G.sfx('tap'); go(b.dataset.go); });
   const pn = $('playNext'); if (pn) pn.onclick = playSeasonGame;
   const gi = $('gotIt'); if (gi) gi.onclick = () => { seen.welcome = 1; G.save(); G.sfx('tap'); render(); };
@@ -376,8 +390,12 @@ function season(v) {
         ${ng ? `<button class="btn go" data-play style="width:100%;margin-top:12px">Play ${esc(ng.label)}</button>` : ''}`;
     }
   }
-  v.innerHTML = `${backBtn('home', 'Home')}<div class="sec" style="margin-top:0"><div><h2>Season ${se.num}</h2><span class="muted">${esc(se.tier)} difficulty · opponents ${G.SEASON_TIERS[Math.min(se.num - 1, 4)].lo}-${G.SEASON_TIERS[Math.min(se.num - 1, 4)].hi} OVR</span></div>${se.phase === 'done' ? `<button class="btn go sm" id="ns">New season</button>` : ''}</div>
-    <div class="tabs" style="margin-bottom:12px">${[['sched', 'Schedule'], ['table', 'Standings'], ['po', 'Playoffs']].map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>${body}`;
+  const rec = se.table[me] || {w: 0, l: 0, t: 0};
+  v.innerHTML = `<div class="split"><aside class="side">${backBtn('home', 'Home')}
+      <div><h2>Season ${se.num}</h2><p class="sub">${esc(se.tier)} difficulty · opponents ${G.SEASON_TIERS[Math.min(se.num - 1, 4)].lo}-${G.SEASON_TIERS[Math.min(se.num - 1, 4)].hi} OVR · record ${rec.w}-${rec.l}${rec.t ? '-' + rec.t : ''}</p></div>
+      <div class="vtabs">${[['sched', 'Schedule'], ['table', 'Standings'], ['po', 'Playoffs']].map(([k, n]) => `<button class="vtab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
+      ${se.phase === 'done' ? `<button class="btn go" id="ns">New season</button>` : ng && tab !== 'sched' ? `<button class="btn go" data-play>Play ${esc(ng.label.toLowerCase())}</button>` : ''}
+    </aside><div class="main">${body}</div></div>`;
   v.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sub.tab = b.dataset.tab; render(); });
   v.querySelectorAll('[data-play]').forEach(b => b.onclick = playSeasonGame);
   const ns = $('ns'); if (ns) ns.onclick = () => { G.newSeason(); render(); };
@@ -389,8 +407,11 @@ function events(v) {
   const progs = [{id: 'daily', name: 'Daily', blurb: 'Three new challenges every day. First clear pays full rewards.'}, ...G.PROGRAMS];
   const P = progs.find(p => p.id === tab);
   const list = tab === 'daily' ? G.dailyEvents() : G.EVENTS.filter(e => e.prog === tab);
-  v.innerHTML = `<div class="chips" style="margin-bottom:12px">${progs.map(p => `<button class="chip ${p.id === tab ? 'on' : ''}" data-tab="${p.id}">${esc(p.name)}</button>`).join('')}</div>
-    <div class="prog-head ${tab}"><h2>${esc(P.name)}</h2><p>${esc(P.blurb)}</p>${tab === 'rr' ? `<p><b>${G.S.items.badge}</b> rookie badges. Spend 12 in Sets for an 85+ player.</p>` : tab === 'leg' ? `<p><b>${G.S.items.token}</b> legend tokens. Spend 15 in Sets for a 95+ legend.</p>` : ''}</div>
+  const left = p => p.id === 'daily' ? G.dailyEvents().filter(e => !G.S.daily[e.id]).length : 0;
+  const stars = p => p.id === 'daily' ? '' : (() => { const ev = G.EVENTS.filter(e => e.prog === p.id); return ev.reduce((a, e) => a + (G.S.ev[e.id] || 0), 0) + '/' + ev.length * 3 + ' ★'; })();
+  v.innerHTML = `<div class="split"><aside class="side"><h2>Events</h2>
+    <div class="vtabs">${progs.map(p => `<button class="vtab ${p.id === tab ? 'on' : ''}" data-tab="${p.id}">${esc(p.name)}${left(p) ? `<small>${left(p)} left</small>` : stars(p) ? `<small>${stars(p)}</small>` : ''}</button>`).join('')}</div></aside>
+    <div class="main"><div class="prog-head ${tab}"><h2>${esc(P.name)}</h2><p>${esc(P.blurb)}</p>${tab === 'rr' ? `<p><b>${G.S.items.badge}</b> rookie badges. Spend 12 in Sets for an 85+ player.</p>` : tab === 'leg' ? `<p><b>${G.S.items.token}</b> legend tokens. Spend 15 in Sets for a 95+ legend.</p>` : ''}</div>
     ${list.map(e => {
       const st = tab === 'daily' ? (G.S.daily[e.id] || 0) : (G.S.ev[e.id] || 0);
       const done = tab === 'train' && st > 0;
@@ -398,7 +419,7 @@ function events(v) {
       return `<div class="row evc"><div><h3>${esc(e.name)}</h3><p>${esc(e.desc)}</p>
         <div class="meta"><span class="pill">${e.side === 'off' ? 'Offense' : e.side === 'def' ? 'Defense' : 'Kicking'}</span><span class="pill">Opp ${e.opp} OVR</span><span class="pill">${coin}${fmt(r.coins)}</span>${r.gems ? `<span class="pill">${gem}${r.gems}</span>` : ''}${tab === 'rr' ? '<span class="pill">Up to 3 badges</span>' : tab === 'leg' ? '<span class="pill">Up to 3 tokens</span>' : ''}</div></div>
         <div style="display:grid;gap:8px;justify-items:end"><div class="stars">${[1, 2, 3].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div><button class="btn ${done ? 'alt' : 'go'} sm" data-ev="${e.id}">${done ? 'Replay' : st ? 'Replay' : 'Play'}</button></div></div>`;
-    }).join('')}`;
+    }).join('')}</div></div>`;
   v.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sub.tab = b.dataset.tab; render(); });
   v.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => {
     const e = list.find(x => x.id === b.dataset.ev);
@@ -441,9 +462,11 @@ function lineup(v) {
     const c = G.slotCard(s.s);
     return `<button class="row" data-slot="${s.s}" style="width:100%;text-align:left"><span class="slotlbl">${s.s}</span>${mini(c)}<div class="grow"><h3>${c ? esc(c.name) : 'Empty'}</h3><p>${c ? G.KEY_ATTRS[c.pos].map(k => k + ' ' + c.a[k]).join(' · ') : 'Tap to add a ' + G.POS_NAME[s.p].toLowerCase()}</p></div></button>`;
   }).join('');
-  v.innerHTML = `<div class="rat"><div class="main"><b>${R.ovr}</b><span>Team OVR</span></div><div><b>${R.off}</b><span>Offense</span></div><div><b>${R.def}</b><span>Defense</span></div><div><b>${R.k}</b><span>Kicker</span></div></div>
+  v.innerHTML = `<div class="split"><aside class="side"><h2>Lineup</h2>
+    <div class="rat"><div class="main"><b>${R.ovr}</b><span>Team OVR</span></div><div><b>${R.off}</b><span>Offense</span></div><div><b>${R.def}</b><span>Defense</span></div><div><b>${R.k}</b><span>Kicker</span></div></div>
     <div class="bar-row"><button class="btn go" id="best">Best lineup</button><button class="btn alt" id="toCards">My cards (${G.S.cards.length})</button></div>
-    ${sec('Offense', 'O')}${sec('Defense', 'D')}${sec('Special teams', 'K')}`;
+    <p class="note">Tap a player to swap him out.</p></aside>
+    <div class="main">${sec('Offense', 'O')}${sec('Defense', 'D')}${sec('Special teams', 'K')}</div></div>`;
   $('best').onclick = () => { G.bestLineup(); G.save(); G.sfx('coin'); toast('Lineup set to your best players.'); render(); };
   $('toCards').onclick = () => go('cards');
   v.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => pickSlot(b.dataset.slot));
@@ -472,9 +495,11 @@ function cards(v) {
   let list = G.owned();
   if (pos !== 'All') list = list.filter(o => o.c.pos === pos);
   list.sort(sort === 'ovr' ? (a, b) => b.c.ovr - a.c.ovr : (a, b) => b.uid - a.uid);
-  v.innerHTML = `${backBtn('lineup', 'Lineup')}<div class="sec" style="margin-top:0"><h2>My cards</h2><button class="btn alt sm" id="srt">${sort === 'ovr' ? 'Sort: rating' : 'Sort: newest'}</button></div>
-    <div class="chips" style="margin-bottom:12px">${['All', ...G.POS_LIST].map(p => `<button class="chip ${p === pos ? 'on' : ''}" data-pos="${p}">${p}</button>`).join('')}</div>
-    ${list.length ? `<div class="cards">${list.map(o => `<div style="position:relative">${G.cardHTML(o.c, `data-uid="${o.uid}"`)}${G.inLineup(o.uid) ? '<span class="tag">Starter</span>' : ''}</div>`).join('')}</div>` : '<p class="empty">No players here.</p>'}`;
+  v.innerHTML = `<div class="split"><aside class="side">${backBtn('lineup', 'Lineup')}
+    <div><h2>My cards</h2><p class="sub">${list.length} ${pos === 'All' ? 'players' : G.POS_NAME[pos].toLowerCase() + (list.length === 1 ? '' : 's')}</p></div>
+    <div class="fgrid">${['All', ...G.POS_LIST].map(p => `<button class="chip ${p === pos ? 'on' : ''}" data-pos="${p}">${p}</button>`).join('')}</div>
+    <button class="btn alt sm" id="srt">${sort === 'ovr' ? 'Sort: rating' : 'Sort: newest'}</button></aside>
+    <div class="main">${list.length ? `<div class="cards">${list.map(o => `<div style="position:relative">${G.cardHTML(o.c, `data-uid="${o.uid}"`)}${G.inLineup(o.uid) ? '<span class="tag">Starter</span>' : ''}</div>`).join('')}</div>` : '<p class="empty">No players here.</p>'}</div></div>`;
   v.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sub.pos = b.dataset.pos; render(); });
   $('srt').onclick = () => { sub.sort = sort === 'ovr' ? 'new' : 'ovr'; render(); };
   v.querySelectorAll('[data-uid]').forEach(b => b.onclick = () => cardDetail(+b.dataset.uid));
@@ -517,7 +542,6 @@ function store(v) {
       <p id="promoMsg" aria-live="polite"></p>
     </form>
     ${free.length ? `<div class="row free" style="margin-bottom:12px"><div class="grow"><h3>Free ${esc(G.PACKS.find(p => p.id === free[0]).name)}</h3><p>A reward waiting for you.</p></div><button class="btn gold" id="claim">Open</button></div>` : ''}
-    <div class="sec" style="margin-top:0"><h2>Packs</h2><span class="muted">${coin}${fmt(G.S.coins)} · ${gem}${fmt(G.S.gems)}</span></div>
     <div class="packs">${G.PACKS.map(p => {
       const can = (p.cur === 'coins' ? G.S.coins : G.S.gems) >= p.cost;
       return `<div class="pack"><div class="packart"><span class="pk ${p.id}"><span>${p.name[0]}</span></span></div><h3>${esc(p.name)}</h3><p>${esc(p.blurb)}</p>
@@ -586,24 +610,28 @@ function openPack(p, free) {
 function market(v) {
   const tab = sub.tab || 'buy';
   const pos = sub.pos || 'All', tier = sub.tier || 'All';
-  let body = '';
+  let body = '', side = '';
   if (tab === 'buy') {
     let ls = G.listings();
     if (pos !== 'All') ls = ls.filter(l => G.card(l.pid).pos === pos);
     if (tier !== 'All') ls = ls.filter(l => G.card(l.pid).tier === tier);
     ls.sort((a, b) => sub.sort === 'price' ? a.price - b.price : G.card(b.pid).ovr - G.card(a.pid).ovr);
     const mins = Math.ceil((600000 - Date.now() % 600000) / 60000);
-    body = `<div class="chips" style="margin-bottom:6px">${['All', ...G.POS_LIST].map(p => `<button class="chip ${p === pos ? 'on' : ''}" data-pos="${p}">${p}</button>`).join('')}</div>
-      <div class="chips" style="margin-bottom:10px">${['All', 'B', 'S', 'G', 'E', 'L'].map(t => `<button class="chip ${t === tier ? 'on' : ''}" data-tier="${t}">${t === 'All' ? 'All tiers' : G.TIERS[t].name}</button>`).join('')}<button class="chip" id="msort">${sub.sort === 'price' ? 'Sort: price' : 'Sort: rating'}</button></div>
-      <p class="muted" style="margin:0 0 10px">New listings arrive in ${mins} min.</p>
-      ${ls.length ? ls.map(l => { const c = G.card(l.pid); return `<div class="row">${mini(c)}<button class="grow" data-view="${l.pid}" style="text-align:left"><h3>${esc(c.name)}</h3><p>${G.POS_NAME[c.pos]} · ${esc(c.prog === 'Core' ? G.TIERS[c.tier].name : c.prog)} · ${l.mins}m left</p></button><div style="display:grid;gap:6px;justify-items:end"><span class="price">${coin}${fmt(l.price)}</span><button class="btn ${G.S.coins >= l.price ? 'go' : 'alt'} sm" data-buy="${l.i}" ${G.S.coins >= l.price ? '' : 'disabled'}>Buy now</button></div></div>`; }).join('') : '<p class="empty">Nothing matches. Try other filters.</p>'}`;
+    side = `<div class="sel-row"><label class="sel">Position<select id="fPos">${['All', ...G.POS_LIST].map(p => `<option value="${p}" ${p === pos ? 'selected' : ''}>${p === 'All' ? 'All' : p}</option>`).join('')}</select></label>
+      <label class="sel">Tier<select id="fTier">${['All', 'B', 'S', 'G', 'E', 'L'].map(t => `<option value="${t}" ${t === tier ? 'selected' : ''}>${t === 'All' ? 'All' : G.TIERS[t].name}</option>`).join('')}</select></label></div>
+      <button class="btn alt sm" id="msort">${sub.sort === 'price' ? 'Sort: lowest price' : 'Sort: best rating'}</button>
+      <p class="note">${ls.length} for sale. New listings arrive in ${mins} min.</p>`;
+    body = `${ls.length ? ls.map(l => { const c = G.card(l.pid); return `<div class="row">${mini(c)}<button class="grow" data-view="${l.pid}" style="text-align:left"><h3>${esc(c.name)}</h3><p>${G.POS_NAME[c.pos]} · ${esc(c.prog === 'Core' ? G.TIERS[c.tier].name : c.prog)} · ${l.mins}m left</p></button><div style="display:grid;gap:6px;justify-items:end"><span class="price">${coin}${fmt(l.price)}</span><button class="btn ${G.S.coins >= l.price ? 'go' : 'alt'} sm" data-buy="${l.i}" ${G.S.coins >= l.price ? '' : 'disabled'}>Buy now</button></div></div>`; }).join('') : '<p class="empty">Nothing matches. Try other filters.</p>'}`;
   } else {
     const now = Date.now();
-    body = `<button class="btn go" id="newList" style="width:100%;margin-bottom:12px">List a player</button>
-      ${G.S.listings.length ? G.S.listings.map(l => { const c = G.card(l.pid); const s = Math.max(0, Math.ceil((l.until - now) / 1000)); return `<div class="row">${mini(c)}<div class="grow"><h3>${esc(c.name)}</h3><p>Listed for ${fmt(l.price)} · ${s > 0 ? 'ends in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'settling…'}</p></div><span class="price">${coin}${fmt(l.price)}</span></div>`; }).join('') : '<p class="empty">You have no players listed. Listing near market value sells most often; the house keeps 10%.</p>'}`;
+    side = `<button class="btn go" id="newList" style="width:100%">List a player</button><p class="note">Listing near market value sells most often. The house keeps 10%.</p>`;
+    body = `${G.S.listings.length ? G.S.listings.map(l => { const c = G.card(l.pid); const s = Math.max(0, Math.ceil((l.until - now) / 1000)); return `<div class="row">${mini(c)}<div class="grow"><h3>${esc(c.name)}</h3><p>Listed for ${fmt(l.price)} · ${s > 0 ? 'ends in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'settling…'}</p></div><span class="price">${coin}${fmt(l.price)}</span></div>`; }).join('') : '<p class="empty">You have no players listed. Listing near market value sells most often; the house keeps 10%.</p>'}`;
   }
-  v.innerHTML = `<div class="sec" style="margin-top:0"><h2>Auction house</h2><span class="price">${coin}${fmt(G.S.coins)}</span></div>
-    <div class="tabs" style="margin-bottom:12px">${[['buy', 'Buy'], ['sell', 'Selling (' + G.S.listings.length + ')']].map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>${body}`;
+  v.innerHTML = `<div class="split"><aside class="side"><h2>Auction house</h2>
+    <div class="tabs">${[['buy', 'Buy'], ['sell', 'Selling (' + G.S.listings.length + ')']].map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>${side}</aside>
+    <div class="main">${body}</div></div>`;
+  const fp = $('fPos'); if (fp) fp.onchange = () => { sub.pos = fp.value; render(); };
+  const ft = $('fTier'); if (ft) ft.onchange = () => { sub.tier = ft.value; render(); };
   v.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sub.tab = b.dataset.tab; render(); });
   v.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sub.pos = b.dataset.pos; render(); });
   v.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { sub.tier = b.dataset.tier; render(); });
@@ -645,9 +673,9 @@ function listSheet(uid) {
 
 /* ---------------- sets ---------------- */
 function sets(v) {
-  v.innerHTML = `${backBtn('home', 'Home')}<div class="sec" style="margin-top:0"><h2>Sets</h2><span class="muted">${G.S.items.badge} badges · ${G.S.items.token} tokens</span></div>
-    <p class="muted" style="margin-top:0">Sets use your lowest-rated players outside the lineup first.</p>
-    ${G.SETS.map(s => {
+  v.innerHTML = `<div class="split"><aside class="side">${backBtn('home', 'Home')}<div><h2>Sets</h2><p class="sub">${G.S.items.badge} rookie badges · ${G.S.items.token} legend tokens</p></div>
+    <p class="note">Trade players you don't need for better ones. Sets use your lowest-rated players outside the lineup first.</p></aside>
+    <div class="main">${G.SETS.map(s => {
       const plan = G.setPlan(s);
       const done = !s.repeat && G.S.ev['set_' + s.id];
       const prize = s.give.pid != null ? G.card(s.give.pid) : null;
@@ -658,7 +686,7 @@ function sets(v) {
       }).join('');
       return `<div class="row">${prize ? mini(prize) : `<span class="mini t-${s.give.tier}">?<small>${G.TIERS[s.give.tier].name}</small></span>`}<div class="grow"><h3>${esc(s.name)}</h3><p>${prize ? `${esc(prize.name)}, ${prize.ovr} ${prize.pos}. ` : ''}${esc(s.desc)}</p><div class="evc"><div class="meta">${needs}</div></div></div>
         <button class="btn ${plan.ok ? 'go' : 'alt'} sm" data-set="${s.id}" ${plan.ok ? '' : 'disabled'}>${done ? 'Done' : 'Trade'}</button></div>`;
-    }).join('')}`;
+    }).join('')}</div></div>`;
   v.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
     const s = G.SETS.find(x => x.id === b.dataset.set);
     const plan = G.setPlan(s);
@@ -672,7 +700,7 @@ function sets(v) {
         if (!c) return;
         const o = $('opener');
         o.hidden = false;
-        o.innerHTML = `<div class="wrap"><h2 style="font-size:34px">Set complete</h2><div style="width:180px">${G.cardHTML(c)}</div><button class="btn go" id="setOk" style="min-width:200px">Collect</button></div>`;
+        o.innerHTML = `<div class="wrap"><h2 style="font-size:34px">Set complete</h2><div class="setcard">${G.cardHTML(c)}</div><button class="btn go" id="setOk" style="min-width:200px">Collect</button></div>`;
         G.sfx('reveal');
         $('setOk').onclick = () => { o.hidden = true; render(); };
       };
@@ -684,20 +712,20 @@ function sets(v) {
 function settings() {
   const o = G.S.opts;
   const seg = (k, opts) => `<div class="tabs">${opts.map(([v, n]) => `<button class="tab ${o[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
-  sheet('Settings', `
+  sheet('Settings', `<div class="set-grid">
     <div class="switch"><span>Sound</span>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
     ${standalone ? `<div class="switch" style="display:grid;gap:4px"><span>Full screen</span><small class="muted">You're playing the Home Screen app, so it's already full screen.</small></div>`
       : FS.can() ? `<div class="switch"><span>Full screen on first tap <small class="muted" style="display:block">Hides the Claude and browser bars. The button at the top also switches it.</small></span>${seg('fs', [[true, 'On'], [false, 'Off']])}</div>`
       : `<div class="switch" style="display:grid;gap:4px"><span>Full screen</span><small class="muted">This browser doesn't let pages go full screen here. On iPhone, only a game added to the Home Screen opens without bars. Turning your phone sideways gives the biggest field.</small></div>`}
     <div class="switch"><span>On-field tips</span>${seg('hint', [[true, 'On'], [false, 'Off']])}</div>
-    <div class="switch" style="display:grid;gap:8px"><span>Game length <small class="muted">(drives you play on each side)</small></span>${seg('len', [['short', 'Short · 2'], ['std', 'Standard · 3'], ['long', 'Long · 4']])}</div>
-    <div class="switch" style="display:grid;gap:8px"><span>Difficulty</span>${seg('diff', [[0, 'Rookie'], [1, 'Pro'], [2, 'All-Pro']])}</div>
+    <div class="switch wide" style="display:grid;gap:8px"><span>Game length <small class="muted">(drives you play on each side)</small></span>${seg('len', [['short', 'Short · 2'], ['std', 'Standard · 3'], ['long', 'Long · 4']])}</div>
+    <div class="switch wide" style="display:grid;gap:8px"><span>Difficulty</span>${seg('diff', [[0, 'Rookie'], [1, 'Pro'], [2, 'All-Pro']])}</div>
     <div class="switch" style="display:grid;gap:4px"><span>Saving</span><small class="muted">${G.saveStatus === 'cloud' ? 'Progress saves to your Claude account, so it follows you to other devices.' : 'Progress saves in this browser. Signed in on claude.ai, it also saves to your account.'}</small></div>
     <div class="switch"><span>How to play <small class="muted" style="display:block">Controls and tips. On a keyboard: arrows or WASD, 1-5 to throw, J K L for moves, space to snap.</small></span><button class="btn alt sm" id="helpBtn">Open</button></div>
     <div class="switch"><span>Move your progress <small class="muted" style="display:block">Copy a save code here and load it in another copy of the game, such as the Home Screen app.</small></span><button class="btn alt sm" id="moveSave">Open</button></div>
     <div class="switch"><span>Show the tips again</span><button class="btn alt sm" id="tipsAgain">Reset tips</button></div>
     <div class="switch"><span>Version</span><small class="muted">${esc(G.VERSION)}</small></div>
-    <div class="switch"><span>Start over</span><button class="btn alt sm" id="reset">Reset save</button></div>`, b => {
+    <div class="switch"><span>Start over</span><button class="btn alt sm" id="reset">Reset save</button></div></div>`, b => {
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => {
       const k = x.dataset.k; let v = x.dataset.v;
       v = v === 'true' ? true : v === 'false' ? false : /^\d$/.test(v) ? +v : v;

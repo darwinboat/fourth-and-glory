@@ -4,6 +4,8 @@ An original football game for phones. You collect player cards, open packs, trad
 
 ## Play
 
+The game plays sideways only. Hold your phone in landscape; held upright, it asks you to turn the phone. If the screen won't turn, turn off Rotation Lock (iPhone: swipe down from the top-right corner and tap the lock) or turn on Auto-rotate (Android).
+
 Open the site, then add it to your Home Screen so it opens full screen like an app:
 
 - **iPhone:** open it in Safari, tap Share, then **Add to Home Screen**.

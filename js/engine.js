@@ -2200,5 +2200,6 @@ function autoSnap() { autoT += 1 / 60; if (autoT > 0.4) { autoT = 0; snap(); } }
 
 /* test hooks */
 E.debug = () => ({phase, D, PL, GM, players, ball, cam});
+E.pause = () => { const b = $('pauseBtn'); if (b && b.onclick && GM && phase !== 'modal') b.onclick(); };
 E.pickPlay = (id) => { const b = document.querySelector(`#callSheet [data-id="${id}"]`); if (b) b.click(); };
 }

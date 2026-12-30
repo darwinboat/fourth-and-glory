@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Fourth & Glory</title>
-<meta name="claude:search" content="Fourth & Glory is an original mobile football game with touch controls. You collect player cards, open packs in a store, buy and sell on an auction house, build a lineup, play seasons with playoffs, and take on live event challenges. It has a lit night stadium with a behind-the-play field view, detailed players, confetti on touchdowns, coach play suggestions, first-time tips, a How to play guide, a full-screen mode for phones and save codes to move progress to a Home Screen copy.">
+<meta name="claude:search" content="Fourth & Glory is an original mobile football game with touch controls. You collect player cards, open packs in a store, buy and sell on an auction house, build a lineup, play seasons with playoffs, and take on live event challenges. It has a lit night stadium with a behind-the-play field view, detailed players, confetti on touchdowns, coach play suggestions, first-time tips, a How to play guide, a full-screen mode for phones and save codes to move progress to a Home Screen copy. It plays sideways only, with a side menu and two-pane screens built for a phone held in landscape.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1710">
 <link rel="manifest" href="manifest.webmanifest">
@@ -420,6 +420,162 @@ textarea.code:focus{outline:2px solid var(--gold)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,106,43,.6),0 4px 12px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 10px rgba(255,106,43,0),0 4px 12px rgba(0,0,0,.35)}}
 #banner{box-shadow:0 8px 24px rgba(0,0,0,.4);letter-spacing:.02em}
 .tile{transition:transform .12s}.tile:active,.row:active,.pack:active{transform:scale(.98)}
+
+/* ================= landscape layout: the game is played sideways ================= */
+:root{--vh:100vh;--avail:calc(var(--vh) - var(--sat) - var(--sab))}
+@supports (height:100dvh){:root{--vh:100dvh}}
+#app{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+#nav{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;justify-content:center;gap:6px;width:calc(86px + var(--sal));padding:calc(8px + var(--sat)) 7px calc(8px + var(--sab)) calc(7px + var(--sal));border-top:0;border-right:1px solid var(--line);background:linear-gradient(180deg,#081510,#060f0a)}
+#nav button{position:relative;flex:0 1 66px;min-height:46px;align-content:center;gap:4px;font-size:13.5px}
+#nav button.on::before{content:"";position:absolute;left:-7px;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--acc)}
+#nav button:active{background:rgba(255,255,255,.1)}
+#top{grid-column:2;grid-row:1;min-height:54px;padding:calc(6px + var(--sat)) max(12px,var(--sar)) 6px 14px;gap:8px}
+#view{grid-column:2;grid-row:2;padding:12px max(14px,var(--sar)) calc(16px + var(--sab)) 14px;scroll-padding-top:12px}
+#view>*{max-width:1120px}
+.norail #top{padding-left:max(14px,var(--sal))}
+.norail #view{padding-left:max(14px,var(--sal))}
+.icon-btn{width:42px;height:42px}
+.cur{font-size:17px;padding:6px 10px}
+.sec{margin:14px auto 8px}
+.sec h2{font-size:24px}
+.row{padding:9px 12px}
+.row h3{font-size:19px}
+.btn{min-height:44px}
+
+/* two panes: a fixed control panel on the left, the list on the right */
+.split{display:grid;grid-template-columns:clamp(200px,31%,290px) minmax(0,1fr);gap:16px;align-items:start}
+.split>.side{position:sticky;top:0;display:grid;gap:10px;align-content:start}
+.split>.main>:first-child{margin-top:0}
+.side h2{font-size:28px}
+.side .sub{color:var(--mut);font-size:14px;line-height:1.3;margin:-4px 0 0}
+.side .back{margin:0;justify-self:start}
+.side .bar-row{margin:0;flex-direction:column}
+.side .bar-row .btn{flex:none;width:100%}
+.vtabs{display:grid;gap:6px}
+.vtab{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.06);font:800 18px/1.05 var(--hd);letter-spacing:.02em;color:var(--mut);text-align:left}
+.vtab.on{background:var(--ink);color:#0a1710}
+.vtab small{font:800 13px/1 var(--hd);padding:4px 7px;border-radius:8px;background:rgba(255,255,255,.1);color:inherit}
+.vtab.on small{background:rgba(10,23,16,.12)}
+.vtab .dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.fgrid .chip{padding:0;min-height:36px}
+.sel-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sel{display:grid;gap:5px;font:700 13px/1 var(--hd);letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.sel select{-webkit-appearance:none;appearance:none;width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9bcae' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;color:var(--ink);font:800 18px/1 var(--hd);letter-spacing:.02em;text-transform:none}
+.sel select:focus{outline:2px solid var(--gold);outline-offset:1px}
+.side .note{margin:0;color:var(--mut);font-size:14px;line-height:1.35}
+
+/* home: match on the left, everything else on the right */
+.home{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
+.home-hero{position:sticky;top:0}
+.home .hero{min-height:min(330px,calc(var(--avail) - 90px));padding:14px 16px}
+.home .hero .mu{margin:4px 0}
+.home .hero .play{min-height:54px}
+.home-main>:first-child{margin-top:0}
+.home-main .grid{margin-top:10px}
+.tile{min-height:98px;padding:12px}
+.tile h3{font-size:21px}
+.tile p{font-size:13.5px}
+.tile .big{font-size:30px}
+.tile[data-go="cards"]{min-height:70px!important}
+.welcome{padding:14px}
+.welcome h3{font-size:24px}
+
+/* lineup */
+.side .rat{grid-template-columns:repeat(2,minmax(0,1fr))}
+.side .rat div{padding:8px 6px}
+.side .rat b{font-size:28px}
+
+/* store */
+.promo{grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;column-gap:16px;row-gap:6px;padding:10px 14px;margin-bottom:12px}
+.promo p{grid-column:1/-1}
+.packs{grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:10px}
+.pack{padding:10px 8px;gap:6px}
+.packart{height:88px}
+.packart .pk{width:60px;height:84px}
+.packart .pk span{font-size:24px}
+.pack h3{font-size:19px}
+.pack p{font-size:13px}
+.pack .btn{min-height:42px;padding:0 10px;font-size:17px}
+
+.packart{height:74px}
+.packart .pk{width:52px;height:72px}
+.pack p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.free{margin-bottom:10px!important}
+.tile.t-st p{padding-right:52px}
+#game:has(#callSheet:not([hidden])) #sbInfo{visibility:hidden}
+#callSheet:has(.cs-tipbox) .play svg,#callSheet:has(.fourth) .play svg{height:clamp(40px,calc(var(--vh) * .5 - 150px),74px)}
+
+/* cards, pickers */
+.main .cards,.sh .cards{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
+
+/* onboarding */
+.ob{grid-template-columns:clamp(250px,38%,350px) minmax(0,1fr);gap:16px;align-items:start;align-content:start}
+.ob>.side{position:sticky;top:0;display:grid;gap:10px}
+.ob .logo{padding:22px 12px 18px}
+.logo h1{font-size:clamp(34px,5.6vw,60px)}
+.logo p{font-size:15px}
+.ob .main h2{font-size:24px;margin-bottom:10px}
+.teams{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+.teambtn{padding:8px 10px}
+
+/* menus open as a centred panel */
+#sheet{align-items:center;padding:calc(10px + var(--sat)) max(12px,var(--sar)) calc(10px + var(--sab)) max(12px,var(--sal))}
+#sheet .sh{width:min(800px,100%);max-height:100%;border-radius:18px;border:1px solid var(--line);padding:0 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+#sheet .sh-h{position:sticky;top:0;z-index:4;margin:0 -18px 10px;padding:12px 14px 10px 18px;background:var(--bg2);border-bottom:1px solid var(--line)}
+#sheet .sh-h h2{font-size:25px}
+.det{grid-template-columns:min(132px,calc((var(--avail) - 170px) * .714)) minmax(0,1fr)}
+.set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.set-grid .switch{border-bottom:1px solid var(--line)!important}
+.set-grid .switch.wide{grid-column:1/-1}
+.help{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* pack opening fits the short screen */
+#opener{padding:calc(10px + var(--sat)) max(16px,var(--sar)) calc(10px + var(--sab)) max(16px,var(--sal))}
+#opener .wrap{gap:12px}
+#opener .wrap>h2{font-size:clamp(24px,8vh,34px)!important}
+#opener .row5{grid-template-columns:repeat(var(--n,5),minmax(0,1fr))!important;width:min(100%,calc((var(--avail) - 150px) * .714 * var(--n,5) + 10px * (var(--n,5) - 1)))}
+.bigpk{width:auto;height:min(210px,calc(var(--avail) - 150px));aspect-ratio:5/7}
+#opener .setcard{width:min(180px,calc((var(--avail) - 150px) * .714))}
+#toast{top:calc(60px + var(--sat));left:calc(50% + 43px + var(--sal) / 2)}
+.norail~#toast,body.norail #toast{left:50%}
+
+/* in the game: the play sheet leaves the scoreboard visible */
+#callSheet:not([hidden]){display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);column-gap:12px;align-content:start}
+#callSheet{max-height:calc(100% - 58px - var(--sat))!important;padding:10px max(12px,var(--sar)) calc(10px + var(--sab)) max(12px,var(--sal))}
+#callSheet>*{grid-column:1/-1}
+#callSheet>.cs-head{grid-column:1;grid-row:1;margin-bottom:8px;flex-wrap:nowrap}
+#callSheet>.quick{grid-column:2;grid-row:1;margin-bottom:8px;justify-content:flex-end;flex-wrap:nowrap}
+.cs-head .tabs{min-width:150px}
+.cs-head .tab{min-height:40px}
+.qk{flex:0 1 210px;min-height:46px;padding:5px 10px;min-width:0}
+.qk>span{min-width:0}
+.qk b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-tipbox{padding:7px 10px;margin-bottom:8px;font-size:14px}
+.cs-tipbox button{min-height:36px}
+.plays{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
+.play{padding:6px;gap:2px}
+.play svg{aspect-ratio:auto;height:clamp(46px,calc(var(--vh) * .5 - 128px),90px)}
+.play b{font-size:15.5px}
+.play span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fourth{margin-bottom:8px}
+#coachTip{left:max(14px,calc(var(--sal) + 10px));transform:none;width:min(440px,calc(100% - 190px - var(--sar) - var(--sal)));top:calc(84px + var(--sat))}
+#gameModal{padding:calc(10px + var(--sat)) max(16px,var(--sar)) calc(10px + var(--sab)) max(16px,var(--sal))}
+.gm-card{width:min(600px,100%);padding:16px 18px;gap:10px}
+.gm-card h2{font-size:32px}
+.gm-card .help{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* held upright: ask to turn the phone */
+#rotate{display:none;position:fixed;inset:0;z-index:500;place-items:center;align-content:center;gap:12px;text-align:center;padding:24px calc(24px + var(--sar)) calc(24px + var(--sab)) calc(24px + var(--sal));background:radial-gradient(90% 60% at 50% 35%,#1d4a2c,#050d08)}
+#rotate h2{font-size:34px}
+#rotate p{margin:0;max-width:330px;color:#dbe7df;font-size:16px;line-height:1.45}
+#rotate p.small{color:var(--mut);font-size:14px}
+#rotate .rot-ic{width:120px;height:120px;display:grid;place-items:center}
+#rotate .rot-ic svg{width:70px;height:110px;animation:turn 2.6s cubic-bezier(.6,0,.3,1) infinite}
+@keyframes turn{0%,20%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+.rot-desk{display:none}
+@media (orientation:portrait){#rotate{display:grid}}
+@media (pointer:fine){#rotate .rot-touch{display:none}#rotate .rot-desk{display:block}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -455,14 +611,22 @@ textarea.code:focus{outline:2px solid var(--gold)}
   <div id="gameModal" hidden></div>
 </div>
 
+<div id="rotate" role="alert" aria-live="assertive">
+  <div class="rot-ic"><svg viewBox="0 0 70 110" fill="none"><rect x="4" y="4" width="62" height="102" rx="12" stroke="#f2f5ef" stroke-width="5"/><rect x="12" y="16" width="46" height="72" rx="4" fill="#2f7a33"/><path d="M12 40h46M12 64h46" stroke="rgba(255,255,255,.6)" stroke-width="2"/><circle cx="35" cy="97" r="3.5" fill="#f2f5ef"/></svg></div>
+  <h2 class="rot-touch">Turn your phone sideways</h2>
+  <h2 class="rot-desk">Make the window wider</h2>
+  <p class="rot-touch">Fourth &amp; Glory plays in landscape, with the whole field across your screen.</p>
+  <p class="rot-touch small">Screen won't turn? On iPhone, swipe down from the top-right corner and tap the lock to turn off Rotation Lock. On Android, turn on Auto-rotate.</p>
+  <p class="rot-desk">Fourth &amp; Glory plays in landscape. Make this window wider than it is tall.</p>
+</div>
 <div id="sheet" hidden></div>
 <div id="opener" hidden></div>
 <div id="toast" aria-live="polite"></div>
 
-<script src="js/data.js?v=1.3"></script>
-<script src="js/state.js?v=1.3"></script>
-<script src="js/engine.js?v=1.3"></script>
-<script src="js/ui.js?v=1.3"></script>
+<script src="js/data.js?v=1.4"></script>
+<script src="js/state.js?v=1.4"></script>
+<script src="js/engine.js?v=1.4"></script>
+<script src="js/ui.js?v=1.4"></script>
 <script>
 // offline support when the game runs on its own site (not inside Claude)
 try {
