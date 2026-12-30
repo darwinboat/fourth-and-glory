@@ -28,6 +28,7 @@ A Big Hit can knock the ball loose from a receiver or force a fumble, but a miss
 - **After a touchdown:** kick the extra point (swipe to kick, like a field goal) or go for two with one play from the 2-yard line. Late in a close game, the coach tells you when the score calls for two.
 - **Field goals:** offered on 4th down in range, and on any down during your last drive.
 - **Kickoffs:** after you score, kick deep or try an onside kick. Stop the marker in the green zone to get the ball back near midfield; if they recover it, they start in your half of the field.
+- **Returns:** when the other team kicks off (the opening kickoff, or after they score) or punts, you play the return. Your returner catches it on his own; steer him behind your blockers and use Juke, Spin and Truck. Call a fair catch on punts, or take a touchback when a kickoff lands in the end zone. Returns can be skipped in Settings.
 - **Their side:** opponents go for two when the score calls for it and try onside kicks when they trail late. Stop a two-point try and they get nothing.
 
 ## Game modes
