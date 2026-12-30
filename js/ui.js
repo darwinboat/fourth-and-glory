@@ -543,12 +543,24 @@ function store(v) {
     if (!r.ok) { G.sfx('tap'); msg.className = 'bad'; msg.textContent = r.msg; return; }
     inp.blur();
     G.sfx('coin');
+    if (r.team) { toast('Code accepted: a full team of Legends!'); return legendTeam(r.team); }
     const p = G.PACKS.find(x => x.id === r.pack);
     toast(`Code accepted: free ${esc(p.name)}!`);
     // open it right away; the pack is already saved, so leaving now keeps it
     G.S.free.splice(G.S.free.lastIndexOf(r.pack), 1);
     openPack(p, true);
   };
+}
+function legendTeam(cards) {
+  const o = $('opener');
+  o.hidden = false;
+  o.innerHTML = `<div class="wrap lt"><h2 style="font-size:34px">Legendary team!</h2>
+    <p class="muted" style="margin:0">${cards.length} Legends joined your club, and they're already starting in your lineup.</p>
+    <div class="cards lt-cards">${cards.map(c => G.cardHTML(c)).join('')}</div>
+    <div class="bar-row" style="width:min(420px,100%)"><button class="btn alt" id="ltLineup">See lineup</button><button class="btn go" id="ltDone">Collect</button></div></div>`;
+  G.sfx('reveal');
+  $('ltDone').onclick = () => { o.hidden = true; o.innerHTML = ''; render(); };
+  $('ltLineup').onclick = () => { o.hidden = true; o.innerHTML = ''; go('lineup'); };
 }
 function openPack(p, free) {
   const got = G.openPack(p);

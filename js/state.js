@@ -88,6 +88,20 @@ G.resetSave = () => {
 const hashCode = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
 const PROMOS = {
   '1ynj3z7upc7': {pack: 'legend'},
+  '1zgpfeo2kp3': {team: 'L'},
+};
+/* a Legend for every lineup slot, best first; a position with too few Legends repeats its best one */
+G.legendTeam = () => {
+  const lists = {}, used = {}, got = [];
+  for (const sl of G.SLOTS) {
+    const l = lists[sl.p] || (lists[sl.p] = G.POOL.filter(c => c.tier === 'L' && c.pos === sl.p).sort((a, b) => b.ovr - a.ovr));
+    if (!l.length) continue;
+    const i = used[sl.p] || 0; used[sl.p] = i + 1;
+    got.push(l[i % l.length]);
+  }
+  for (const c of got) G.addCard(c.id);
+  G.bestLineup();
+  return got;
 };
 G.redeemCode = raw => {
   const code = String(raw || '').toUpperCase().replace(/\s+/g, '');
@@ -98,8 +112,9 @@ G.redeemCode = raw => {
   if (G.S.codes[k]) return {ok: false, msg: "You've already used that code."};
   G.S.codes[k] = Date.now();
   if (pr.pack) G.S.free = [...(G.S.free || []), pr.pack];
+  const team = pr.team ? G.legendTeam() : null;
   G.save();
-  return {ok: true, pack: pr.pack};
+  return {ok: true, pack: pr.pack, team};
 };
 
 /* ---------- save codes ---------- */
