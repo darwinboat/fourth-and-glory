@@ -6,8 +6,8 @@ You play the last innings of each game, starting level: two innings in quick gam
 
 ## Controls
 
-- **Batting:** a white ring closes in on the pitch. Press **Swing** just as it shuts. The coach follows the ball roughly; drag to aim better yourself. **Power** hits farther with a smaller circle. **Bunt** and **Steal** are set before the pitch.
-- **Running:** runners decide for themselves. **Send** and **Hold** overrule them.
+- **Batting:** press **Swing** when the closing ring turns green, with your yellow circle on the ball. Drag anywhere or tap in the box to aim. Early pulls the ball, late pushes it the other way, and aiming just under it lifts it. A meter after each swing shows your timing and aim. **Power** hits farther but needs a much more precise swing. Settings has Aim help (Off, Some, More).
+- **Running:** tap a base on the small diamond to send a runner there. Green looks safe, yellow is close, red is a gamble. Tap the base behind a runner to bring them back. Before a pitch, tap a base to steal it.
 - **Pitching:** pick a pitch, drag the target, press **Pitch**, then **Release** when the ring meets the target. Pitchers tire; change them from **Bullpen**.
 - **Fielding:** your fielder runs to the ball. Drag to steer, **Dive** to stretch, and tap a base to throw there. Settings can hand fielding to the coach.
 
