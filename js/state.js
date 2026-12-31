@@ -93,7 +93,7 @@ G.resetSave = () => {
    Codes are kept as hashes so the plain words aren't in the source. Each works once per save. */
 const hashCode = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
 const PROMOS = {
-  '1ynj3z7upc7': {pack: 'legend'},
+  '1ynj3z7upc7': {pack: 'elite'},
   '1zgpfeo2kp3': {team: 'L'},
 };
 /* a Legend for every lineup slot, best first; a position with too few Legends repeats its best one */
