@@ -3,7 +3,7 @@ window.G = window.G || {};
 {
 const G = window.G;
 
-G.VERSION = '1.0';
+G.VERSION = '1.1';
 /* seeded random (mulberry32) */
 G.rng = seed => {
   let s = (seed >>> 0) || 1;

@@ -10,7 +10,7 @@ G.fresh = () => ({
   cards: [], nextUid: 1, lineup: {}, order: null,
   ev: {}, daily: {}, lastLogin: '',
   season: null, listings: [], bought: {},
-  opts: {sound: true, len: 'std', diff: 1, hint: true, fs: true, field: true},
+  opts: {sound: true, len: 'std', diff: 1, aim: 1, hint: true, fs: true, field: true},
   stats: {games: 0, wins: 0, runs: 0, hr: 0, ks: 0, titles: 0},
   seen: {}, codes: {},
   career: null, ccards: [],

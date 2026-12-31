@@ -33,6 +33,7 @@ let fxs = [], parts = [], confetti = [], shake = 0, trail = [];
 const inp = {jx: 0, jy: 0, on: false, id: null, ox: 0, oy: 0};
 const keys = {};
 E.auto = false;       // test autopilot: the computer plays the person's side
+E.humanPow = false; E.humanAim = 0;       // and aims this far off by hand (yards) instead of using aim help
 E.human = 0;          // test autopilot: presses Swing like a person with this timing error (seconds)
 
 /* ---------------- teams ---------------- */
@@ -242,32 +243,81 @@ const POSES = {
   up:     {hip: [0, 1.0], ch: [0, 1.62], lh: [-.16, 2.2], rh: [.2, 2.1], lf: [-.2, 0], rf: [.2, 0]},
   throw0: {hip: [0, .95], ch: [-.05, 1.55], lh: [-.5, 1.75], rh: [.45, 1.4], lf: [-.28, 0], rf: [.3, 0]},
   throw1: {hip: [.05, .95], ch: [.12, 1.5], lh: [.45, 1.7], rh: [-.1, 1.1], lf: [-.35, 0], rf: [.32, 0]},
+  // the delivery
   set:    {hip: [0, 1.0], ch: [0, 1.62], lh: [-.06, 1.28], rh: [.08, 1.28], lf: [-.14, 0], rf: [.14, 0]},
-  lift:   {hip: [-.02, 1.0], ch: [-.06, 1.62], lh: [-.1, 1.34], rh: [.06, 1.34], lf: [-.1, 0], rf: [.1, .62]},
-  stride: {hip: [.02, .88], ch: [-.05, 1.48], lh: [-.62, 1.62], rh: [.5, 1.35], lf: [-.24, 0], rf: [.3, -.1]},
-  rel:    {hip: [.06, .84], ch: [.1, 1.42], lh: [-.2, 2.0], rh: [.32, 1.1], lf: [-.26, .05], rf: [.26, -.12]},
-  follow: {hip: [.08, .84], ch: [.24, 1.24], lh: [.42, .72], rh: [.36, 1.05], lf: [-.2, .34], rf: [.24, -.12]},
-  bat0:   {hip: [-.02, .92], ch: [-.03, 1.5], lh: [-.2, 1.5], rh: [-.16, 1.4], lf: [-.24, -.04], rf: [.2, .07], bat: 108},
-  bat1:   {hip: [-.06, .9], ch: [-.08, 1.48], lh: [-.32, 1.52], rh: [-.28, 1.42], lf: [-.24, -.04], rf: [.26, .1], bat: 125},
-  bat2:   {hip: [.02, .9], ch: [0, 1.46], lh: [.36, 1.08], rh: [.28, 1.05], lf: [-.24, 0], rf: [.28, .07], bat: 2},
-  bat3:   {hip: [.05, .92], ch: [.02, 1.5], lh: [.3, 1.44], rh: [.24, 1.38], lf: [-.22, .06], rf: [.26, .07], bat: 78},
-  bat4:   {hip: [.05, .93], ch: [-.02, 1.5], lh: [-.12, 1.62], rh: [-.08, 1.54], lf: [-.2, .1], rf: [.26, .07], bat: 165},
-  bunt:   {hip: [0, .8], ch: [.06, 1.36], lh: [.1, 1.15], rh: [.42, 1.12], lf: [-.24, 0], rf: [.24, .05], bat: 8},
+  rock:   {hip: [-.03, .98], ch: [-.03, 1.6], lh: [-.05, 1.44], rh: [.08, 1.44], lf: [-.14, 0], rf: [.17, .08]},
+  lift:   {hip: [-.05, 1.0], ch: [-.09, 1.6], lh: [-.08, 1.36], rh: [.08, 1.36], lf: [-.1, 0], rf: [.12, .66]},
+  brk:    {hip: [0, .94], ch: [-.05, 1.54], lh: [-.38, 1.02], rh: [.36, 1.28], lf: [-.16, 0], rf: [.28, .3]},
+  stride: {hip: [.06, .84], ch: [-.03, 1.46], lh: [-.62, 1.5], rh: [.54, 1.42], lf: [-.28, .02], rf: [.34, -.1]},
+  cock:   {hip: [.1, .8], ch: [.03, 1.42], lh: [-.5, 1.84], rh: [.46, 1.2], lf: [-.3, .05], rf: [.32, -.12]},
+  rel:    {hip: [.12, .8], ch: [.13, 1.38], lh: [-.12, 2.0], rh: [.32, 1.06], lf: [-.3, .1], rf: [.3, -.12]},
+  ext:    {hip: [.13, .8], ch: [.22, 1.3], lh: [.32, 1.42], rh: [.3, 1.02], lf: [-.28, .22], rf: [.3, -.12]},
+  follow: {hip: [.12, .82], ch: [.28, 1.2], lh: [.46, .66], rh: [.3, 1.0], lf: [-.2, .42], rf: [.28, -.12]},
+  land:   {hip: [.04, .8], ch: [.06, 1.34], lh: [.02, .86], rh: [.3, .92], lf: [-.34, 0], rf: [.32, -.06]},
+  // the swing. bat: its angle, turning one way all the way round. bl: how long it looks. sw: how square the shoulders are to us
+  bat0:   {hip: [-.02, .93], ch: [-.03, 1.51], lh: [-.22, 1.5], rh: [-.17, 1.41], lf: [-.25, -.04], rf: [.2, .07], bat: 106, bl: .92, sw: .1},
+  bat1:   {hip: [-.08, .91], ch: [-.09, 1.49], lh: [-.35, 1.53], rh: [-.3, 1.44], lf: [-.25, -.04], rf: [.16, .2], bat: 118, bl: .88, sw: .07},
+  batS:   {hip: [-.01, .88], ch: [-.07, 1.47], lh: [-.37, 1.51], rh: [-.32, 1.42], lf: [-.25, -.04], rf: [.36, .06], bat: 126, bl: .85, sw: .08},
+  batL:   {hip: [.05, .86], ch: [-.03, 1.45], lh: [-.2, 1.3], rh: [-.14, 1.24], lf: [-.24, -.02], rf: [.36, .06], bat: 176, bl: .8, sw: .16},
+  batM:   {hip: [.08, .86], ch: [0, 1.44], lh: [.06, 1.14], rh: [.1, 1.12], lf: [-.23, 0], rf: [.36, .06], bat: 268, bl: .5, sw: .22},
+  bat2:   {hip: [.09, .87], ch: [0, 1.45], lh: [.35, 1.09], rh: [.29, 1.06], lf: [-.21, .03], rf: [.36, .06], bat: 356, bl: 1, sw: .25},
+  batX:   {hip: [.1, .89], ch: [0, 1.47], lh: [.38, 1.3], rh: [.34, 1.25], lf: [-.19, .06], rf: [.36, .06], bat: 432, bl: .5, sw: .25},
+  bat3:   {hip: [.1, .91], ch: [-.03, 1.5], lh: [.12, 1.58], rh: [.14, 1.5], lf: [-.17, .09], rf: [.35, .06], bat: 508, bl: .82, sw: .2},
+  bat4:   {hip: [.09, .92], ch: [-.05, 1.51], lh: [-.1, 1.6], rh: [-.05, 1.52], lf: [-.16, .11], rf: [.35, .06], bat: 560, bl: .85, sw: .16},
+  slide:  {hip: [-.1, .2], ch: [-.52, .6], lh: [-.86, .3], rh: [-.36, 1.02], lf: [.42, .16], rf: [.82, .05]},
+  bunt:   {hip: [0, .8], ch: [.06, 1.36], lh: [.1, 1.15], rh: [.42, 1.12], lf: [-.24, 0], rf: [.24, .05], bat: 8, bl: .9, sw: .22},
 };
 const JK = ['hip', 'ch', 'lh', 'rh', 'lf', 'rf'];
+const val = (p, j, i) => i == null ? (p[j] == null ? (j === 'bl' ? 1 : null) : p[j]) : p[j][i];
 function mix(a, b, k) {
-  k = clamp(k, 0, 1); k = k * k * (3 - 2 * k);
+  k = clamp(k, 0, 1); return blend(a, b, k * k * (3 - 2 * k));
+}
+function blend(a, b, k) {
   const o = {};
   for (const j of JK) o[j] = [a[j][0] + (b[j][0] - a[j][0]) * k, a[j][1] + (b[j][1] - a[j][1]) * k];
-  if (a.bat != null && b.bat != null) o.bat = a.bat + (b.bat - a.bat) * k;
+  for (const j of ['bat', 'bl', 'sw']) { const u = val(a, j), v = val(b, j); if (u != null && v != null) o[j] = u + (v - u) * k; else if (v != null) o[j] = v; }
   return o;
 }
-function seq(t, list) {   // [[time, pose], ...]
+/* [[time, pose], ...]: one smooth curve through every pose, so the body flows through them instead of stopping at each */
+function seq(t, list) {
+  const n = list.length - 1;
   if (t <= list[0][0]) return list[0][1];
-  for (let i = 1; i < list.length; i++) if (t < list[i][0]) return mix(list[i - 1][1], list[i][1], (t - list[i - 1][0]) / (list[i][0] - list[i - 1][0]));
-  return list[list.length - 1][1];
+  if (t >= list[n][0]) return list[n][1];
+  let i = 0; while (t >= list[i + 1][0]) i++;
+  const [t0, a] = list[i], [t1, b] = list[i + 1], h = t1 - t0, u = (t - t0) / h, u2 = u * u, u3 = u2 * u;
+  const h1 = 2 * u3 - 3 * u2 + 1, h2 = u3 - 2 * u2 + u, h3 = 3 * u2 - 2 * u3, h4 = u3 - u2;
+  const at = (j, c) => {
+    const x = val(a, j, c), y = val(b, j, c); if (x == null || y == null) return y == null ? x : y;
+    const tan = k => {
+      if (k < 1 || k >= n) return 0;
+      const p = val(list[k - 1][1], j, c), q = val(list[k][1], j, c), w = val(list[k + 1][1], j, c); if (p == null || w == null) return 0;
+      const d0 = (q - p) / (list[k][0] - list[k - 1][0]), d1 = (w - q) / (list[k + 1][0] - list[k][0]);
+      return d0 * d1 <= 0 ? 0 : 2 * d0 * d1 / (d0 + d1);      // never swings past a pose
+    };
+    return x * h1 + h * tan(i) * h2 + y * h3 + h * tan(i + 1) * h4;
+  };
+  const o = {};
+  for (const j of JK) o[j] = [at(j, 0), at(j, 1)];
+  for (const j of ['bat', 'bl', 'sw']) { const v = at(j); if (v != null) o[j] = v; }
+  return o;
 }
-const runPose = ph => { const s = Math.sin(ph), c = Math.cos(ph); return {hip: [0, .98], ch: [.12, 1.56], lh: [-.02 - s * .36, 1.14 + Math.abs(s) * .1], rh: [.06 + s * .36, 1.14 + Math.abs(s) * .1], lf: [s * .42, Math.max(0, c) * .34], rf: [-s * .42, Math.max(0, -c) * .34]}; };
+/* one stride: the foot pushes back along the ground, then the heel comes up behind and the knee drives through.
+   v: 0 walking to 1 flat out. face: running toward or away from us, so the stride shows as knees and hands going up and down */
+function runPose(ph, v, face) {
+  v = clamp(v == null ? 1 : v, .25, 1);
+  const foot = a => { const c = Math.cos(a), up = Math.max(0, c); return [Math.sin(a) * (.2 + .32 * v) - up * .1 * v, Math.pow(up, .8) * (.12 + .36 * v)]; };
+  const f1 = foot(ph), f2 = foot(ph + Math.PI), s = Math.sin(ph), bob = Math.abs(Math.cos(ph)) * .05 * v, hy = .93 - .03 * v + bob, ln = .06 + .15 * v;
+  if (face) return {hip: [s * .02, hy], ch: [-s * .02, hy + .58], lh: [-.26 + s * .05, 1.14 + s * .24 * v], rh: [.26 + s * .05, 1.14 - s * .24 * v], lf: [-.11, f1[1] * .95], rf: [.11, f2[1] * .95]};
+  const hand = k => [ln + .02 + k * (.2 + .2 * v), 1.12 + bob + Math.max(0, k) * .3 * v + Math.max(0, -k) * .06];
+  return {hip: [0, hy], ch: [ln, hy + .57], lh: hand(-s), rh: hand(s), lf: f1, rf: f2};
+}
+const breathe = (p, n) => { const k = Math.sin(T0 * 2.1 + n * 1.7) * .014; return Object.assign({}, p, {hip: [p.hip[0], p.hip[1] + k * .4], ch: [p.ch[0], p.ch[1] + k], lh: [p.lh[0], p.lh[1] + k], rh: [p.rh[0], p.rh[1] + k]}); };
+/* carries a player's body from one action into the next instead of snapping */
+let poseDt = 0, poseT = 0;
+function flow(who, pose, rate) {
+  const d = who.ps && poseDt < .2 ? blend(who.ps, pose, 1 - Math.exp(-(rate || 16) * poseDt)) : pose;
+  who.ps = d; return d;
+}
 function joint(a, b, l, bend) {
   const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.max(0.01, hyp(dx, dy)), h = Math.sqrt(Math.max(0, l * l - d * d / 4)) * bend;
   return [(a[0] + b[0]) / 2 - dy / d * h, (a[1] + b[1]) / 2 + dx / d * h];
@@ -290,11 +340,11 @@ function man(x, y, z, pose, look, o) {
   if (o.lie) { ctx.translate(0, -0.18); ctx.rotate(1.32); ctx.translate(0, 1); }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const p = pose, det = s > 26;
-  const hipW = o.side ? .07 : .12, shW = o.side ? .1 : .27;
+  const hipW = o.side ? .07 : .12, shW = p.sw != null ? p.sw : o.side ? .1 : .27;
   const LH = [p.hip[0] - hipW, p.hip[1]], RH = [p.hip[0] + hipW, p.hip[1]];
   const LS = [p.ch[0] - shW, p.ch[1] - .05], RS = [p.ch[0] + shW, p.ch[1] - .05];
   const leg = (h, f, b) => {
-    const k = joint(h, f, .52, b);
+    const k = joint(h, f, .52, o.fr ? b * .28 : o.side ? b : b * .5);
     const m = [k[0] + (f[0] - k[0]) * .35, k[1] + (f[1] - k[1]) * .35];
     limb([m, f], .15, look.sock); limb([h, k, m], .22, look.pants);
     if (det) { ctx.strokeStyle = look.trim; ctx.lineWidth = .025; ctx.beginPath(); ctx.moveTo(h[0], -h[1]); ctx.lineTo(k[0], -k[1]); ctx.stroke(); }
@@ -308,13 +358,18 @@ function man(x, y, z, pose, look, o) {
   };
   const bat = () => {
     if (!o.bat || p.bat == null) return;
-    const a = p.bat * Math.PI / 180, hx = (p.lh[0] + p.rh[0]) / 2, hy = (p.lh[1] + p.rh[1]) / 2, dx = Math.cos(a), dy = Math.sin(a);
+    const L = p.bl == null ? 1 : p.bl;
+    if (o.trail) {   // the blur the barrel leaves
+      ctx.fillStyle = 'rgba(255,240,205,.2)';
+      for (let i = 1; i < o.trail.length; i++) { const e = (q, k) => { const a = q.bat * Math.PI / 180, l = (q.bl == null ? 1 : q.bl) * k; return [(q.lh[0] + q.rh[0]) / 2 + Math.cos(a) * l, -(q.lh[1] + q.rh[1]) / 2 - Math.sin(a) * l]; }; const A = o.trail[i - 1], C = o.trail[i]; ctx.beginPath(); ctx.moveTo(...e(A, .45)); ctx.lineTo(...e(A, .9)); ctx.lineTo(...e(C, .9)); ctx.lineTo(...e(C, .45)); ctx.closePath(); ctx.fill(); }
+    }
+    const a = p.bat * Math.PI / 180, hx = (p.lh[0] + p.rh[0]) / 2, hy = (p.lh[1] + p.rh[1]) / 2, dx = Math.cos(a) * L, dy = Math.sin(a) * L;
     limb([[hx - dx * .1, hy - dy * .1], [hx + dx * .4, hy + dy * .4]], .045, '#8f5a2a');
     limb([[hx + dx * .4, hy + dy * .4], [hx + dx * .88, hy + dy * .88]], .085, '#d8a562');
   };
-  leg(LH, p.lf, o.side ? -1 : 1); 
+  leg(LH, p.lf, o.side ? 1 : -1);
   arm(o.side ? LS : LS, p.lh, o.side ? -1 : 1, o.glove === 'l');
-  leg(RH, p.rf, -1);
+  leg(RH, p.rf, 1);
   // torso
   ctx.fillStyle = look.jersey; ctx.strokeStyle = 'rgba(8,12,22,.45)'; ctx.lineWidth = .03;
   ctx.beginPath();
@@ -351,23 +406,31 @@ function lookOf(t) {
 }
 const UMP = {jersey: '#20242e', pants: '#3a404d', trim: '#3a404d', trim2: '#111', sock: '#20242e', cap: '#14161c', brim: '#14161c', num: 'rgba(0,0,0,0)'};
 const shadow = (x, y, r) => { const p = P(x, y, 0); if (!p) return; const rx = p.s * r * (cam.ms > 1 ? 1.3 : 1); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, Math.max(1, rx * clamp(cam.h / p.dz, .08, .6)), 0, 0, 7); ctx.fill(); };
+const SWING = [[0, POSES.batS], [.024, POSES.batL], [.044, POSES.batM], [.066, POSES.bat2], [.115, POSES.batX], [.2, POSES.bat3], [.42, POSES.bat4]];
 function swingPose() {
-  if (PT && PT.bunt && phase !== 'pre') return POSES.bunt;
+  if (PT && PT.bunt && phase !== 'pre') return mix(POSES.bat0, POSES.bunt, .5 + PT.wt);
   if (HF.bunt && phase === 'pre') return mix(POSES.bat0, POSES.bunt, .5);
   const t = PT && PT.swT != null ? PT.swT : -1;
-  if (t < 0) return phase === 'wind' || phase === 'fly' ? mix(POSES.bat0, POSES.bat1, phase === 'fly' ? 1 : PT.wt - .3) : mix(POSES.bat0, POSES.bat1, .15 + Math.sin(T0 * 2.4) * .15);
-  return seq(t, [[0, POSES.bat1], [.07, POSES.bat2], [.13, POSES.bat3], [.24, POSES.bat4]]);
+  if (t >= 0) return seq(t, SWING);
+  // sit back as the pitcher comes home, step toward the pitch, hands stay back
+  if (phase === 'wind') return mix(POSES.bat0, POSES.bat1, (PT.wt - .55) / .45);
+  if (phase === 'fly') return PT.done ? mix(POSES.batS, POSES.bat0, (PT.t - PT.T) * 3) : mix(POSES.bat1, POSES.batS, PT.t / (PT.T * .72));
+  const w = Math.sin(T0 * 2.6);        // small waggle while waiting
+  return Object.assign(breathe(mix(POSES.bat0, POSES.bat1, .1 + w * .1), 1), {bat: 106 + Math.sin(T0 * 3.4) * 7});
 }
+const PITCHING = [[0, POSES.set], [.2, POSES.rock], [.46, POSES.lift], [.68, POSES.brk], [.84, POSES.stride], [.94, POSES.cock], [WIND, POSES.rel], [WIND + .07, POSES.ext], [WIND + .2, POSES.follow], [WIND + .7, POSES.land]];
 function pitchPose() {
-  if (phase === 'wind') return seq(PT.wt, [[0, POSES.set], [.4, POSES.lift], [.78, POSES.stride], [WIND, POSES.rel]]);
-  if (phase === 'fly') return seq(PT.t, [[0, POSES.rel], [.22, POSES.follow]]);
-  if (phase === 'post' && PT) return seq(PT.postT || 0, [[0, POSES.follow], [.5, POSES.stand]]);
-  return POSES.set;
+  if (phase === 'pre' || !PT) return breathe(POSES.set, 3);
+  const p = seq(phase === 'wind' ? PT.wt : WIND + PT.t + (PT.postT || 0), PITCHING);
+  if (cam.dir < 0 && p.rf[1] < 0) p.rf = [p.rf[0], -p.rf[1] * .8];     // seen from behind, the step goes away from us
+  return p;
 }
 function drawMen() {
+  poseDt = T0 - poseT; poseT = T0;
   const dl = lookOf(defT()), ol = lookOf(offT()), list = [];
   const depth = (x, y) => (y - cam.y) * cam.dir;
   const live = phase === 'live';
+  const batO = b => { const t = PT && !PT.bunt && PT.swT; return {num: b.num, side: true, helmet: true, bat: true, flip: (boxX(b) > 0) === (cam.dir > 0), trail: t > .01 && t < .17 ? [0, 1, 2, 3, 4, 5].map(i => seq(Math.max(0, t - i * .009), SWING)) : null}; };
   for (const f of men) {
     if (GM.ev && GM.ev.side === 'derby' && f.role !== 'P') continue;
     if (f.role === 'C' && cam.mode === 'bat') continue;     // he'd block the view of the pitch
@@ -375,13 +438,15 @@ function drawMen() {
       let pose, o = {num: f.p.num, glove: f.p.throws === 'L' ? 'l' : 'r'};
       const lat = f.vx * cam.dir, mv = hyp(f.vx, f.vy);
       o.front = mv > .8 ? f.vy * cam.dir < .5 * mv : cam.dir > 0;
-      if (f.role === 'P' && !live) { pose = pitchPose(); o.flip = (f.p.throws === 'L') !== (cam.dir < 0); o.glove = 'r'; }
-      else if (f.role === 'C' && !live) { pose = POSES.squat; }
+      if (f.role === 'P' && !live) { pose = f.ps = pitchPose(); o.flip = (f.p.throws === 'L') !== (cam.dir < 0); o.glove = 'r'; }
+      else if (f.role === 'C' && !live) { pose = breathe(POSES.squat, 2); }
       else if (f.stun > 0 && f.dove) { pose = POSES.up; o.lie = true; }
-      else if (f.thr > 0) { pose = seq(.3 - f.thr, [[0, POSES.throw0], [.15, POSES.throw1]]); o.flip = f.fx * cam.dir < 0; o.glove = 'r'; }
+      else if (f.thr > 0) { pose = seq(.3 - f.thr, [[0, POSES.cock], [.05, POSES.rel], [.12, POSES.ext], [.26, POSES.follow]]); o.flip = f.fx * cam.dir < 0; o.glove = 'r'; }
       else if (live && ball && ball.state === 'hit' && ball.z > 2 && hyp(ball.x - f.x, ball.y - f.y) < 4) pose = POSES.up;
-      else if (mv > .8) { pose = runPose(f.ph); o.side = Math.abs(lat) > .5 * mv; o.flip = lat < 0; }
-      else pose = live ? (ball && ball.holder === f ? POSES.set : POSES.ready) : POSES.ready;
+      else if (mv > .8) { o.side = Math.abs(lat) > .5 * mv; o.fr = !o.side; o.flip = lat < 0; pose = runPose(f.ph, mv / 7, o.fr); }
+      else if (live && ball && ball.holder === f && (LV.q || LV.holdT > .22) && LV.doneAt == null && !LV.calm) { pose = POSES.throw0; o.glove = 'r'; }
+      else pose = breathe(live && ball && ball.holder === f ? POSES.set : POSES.ready, f.p.num);
+      if (f.role !== 'P' || live) pose = flow(f, pose, f.thr > 0 ? 45 : 16);
       man(f.x, f.y, 0, pose, dl, o);
       if (ball && ball.holder === f && live) { const q = P(f.x, f.y, 1.5); if (q) dot(q.x + q.s * .4, q.y, Math.max(2.6, q.s * .12)); }
     }});
@@ -389,18 +454,20 @@ function drawMen() {
   const b = batter();
   if (!live && b) {
     const side = boxX(b);
-    list.push({d: depth(side, 0) + (cam.dir > 0 ? 0 : .2), sh: [side * .98, 0], f: () => man(side * .98, 0, 0, swingPose(), ol, {num: b.num, side: true, helmet: true, bat: true, flip: (side > 0) === (cam.dir > 0)})});
+    list.push({d: depth(side, 0) + (cam.dir > 0 ? 0 : .2), sh: [side * .98, 0], f: () => man(side * .98, 0, 0, swingPose(), ol, batO(b))});
   }
   if (cam.mode === 'pit' && !live) list.push({d: depth(0, -2.6), sh: [.15, -2.6], f: () => man(.15, -2.6, 0, POSES.ready, UMP, {num: 0, front: true})});
   for (const r of R) {
     if (r.out && r.outT > .5 || r.scored) continue;
     const [x, y, dx, dy] = rxy(r);
     list.push({d: depth(x, y) - .05, sh: [x, y], f: () => {
+      if (r.bat && live && r.delay > 0 && r.cur < .8 && PT) return man(x, y, 0, swingPose(), ol, batO(r.p));   // still finishing the swing
       const mv = r.cur > .8, sl = r.slide > 0, dir = r.dir < 0 ? -1 : 1;
       const lat = dx * dir * cam.dir;
-      const o = {num: r.p.num, helmet: true, side: mv || sl, flip: lat < 0, front: !mv && cam.dir < 0 || mv && dy * dir * cam.dir < 0, lie: sl || r.out};
+      const o = {num: r.p.num, helmet: true, side: mv || sl, flip: lat < 0, front: !mv && cam.dir < 0 || mv && dy * dir * cam.dir < 0, lie: r.out && !sl};
+      if (mv && !sl && Math.abs(lat) < .4) { o.side = false; o.fr = true; }
       if (o.side) o.front = false;
-      man(x, y, 0, mv ? runPose(r.ph) : r.out ? POSES.stand : POSES.ready, ol, o);
+      man(x, y, 0, flow(r, sl ? POSES.slide : mv ? runPose(r.ph, r.cur / 7.5, o.fr) : r.out ? POSES.stand : breathe(POSES.ready, r.p.num), 18), ol, o);
     }});
   }
   if (cam.mode !== 'bat') for (const m of list) shadow(m.sh[0], m.sh[1], .5);
@@ -433,7 +500,7 @@ function drawZone() {
   ctx.stroke();
 }
 function circ(x, z, r, col, lw, fill) { const p = P(x, 0, z); if (!p) return; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, r * p.s), 0, 7); if (fill) { ctx.fillStyle = fill; ctx.fill(); } ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); }
-const reach = () => (HF.power ? .235 : .33) * (.8 + batter().a.CON / 300);
+const reach = () => (HF.power ? (GM.ev && GM.ev.side === 'derby' ? .235 : .165) : .33) * (.8 + batter().a.CON / 300);
 function drawAim() {
   const derby = GM.ev && GM.ev.side === 'derby';
   if (phase === 'live') return;
@@ -448,8 +515,14 @@ function drawAim() {
     }
     // the ring that closes on the pitch: press Swing when it shuts
     if (phase === 'fly' && PT.swT == null && (G.S.opts.diff < 2 || derby)) {
-      const u = PT.t / (PT.T - .06);
-      if (u > .22 && u < 1.12) circ(PT.tx, PT.tz, .1 + Math.max(0, 1 - u) * .85, Math.abs(1 - u) < .09 ? '#3ddc97' : 'rgba(255,255,255,.9)', Math.abs(1 - u) < .09 ? 5 : 2.5);
+      const left = PT.T - .06 - PT.t, u = PT.t / (PT.T - .06), te = -left / swingWin(), hot = Math.abs(te) < PERFECT;
+      if (u > .15 && te < 1) {
+        const ballish = G.S.opts.diff === 0 && !derby && !inZone(PT.tx, PT.tz);     // Rookie: warns you off a bad pitch
+        const col = ballish ? '#ff8a8a' : hot ? '#3ddc97' : Math.abs(te) < GOOD ? '#ffd23f' : '#fff';
+        if (hot && !ballish) circ(PT.tx, PT.tz, .15, col, 3, 'rgba(61,220,151,.35)');
+        else circ(PT.tx, PT.tz, .1, 'rgba(255,255,255,.55)', 1.5);
+        circ(PT.tx, PT.tz, .1 + Math.max(0, 1 - u) * .85, col, hot ? 6 : 3);
+      }
     }
   } else {
     const col = G.PITCHES[aim.type].c;
@@ -462,6 +535,9 @@ function drawAim() {
         else circ(aim.x, aim.z, .12, PT.relE < .05 ? '#3ddc97' : PT.relE < .13 ? '#ffd23f' : '#ff5a5a', 6);
       }
     }
+  }
+  if (phase === 'post' && PT && PT.swung && mine()) {      // where the bat went, next to where the ball was
+    const p = P(ret.x, 0, ret.z); ctx.strokeStyle = 'rgba(255,210,63,.8)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(p.x, p.y, reach() * p.s, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
   if (phase === 'post' && PT && PT.mark && !derby) circ(PT.tx, PT.tz, .085, PT.mark, 3, 'rgba(255,255,255,.75)');
 }
@@ -538,6 +614,7 @@ function render() {
   }
   for (const c of confetti) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.globalAlpha = Math.min(1, (c.life - c.t) * 2); ctx.fillStyle = c.c; ctx.fillRect(-5, -3, 10, 6); ctx.restore(); }
   ctx.globalAlpha = 1;
+  if (HF) { drawReadout(); drawDia(); }
 }
 
 /* ---------------- game flow ---------------- */
@@ -613,7 +690,7 @@ const mkRunner = (p, start) => ({p, start, pos: start, tgt: start, v: spdOf(p), 
 function rxy(r) {
   const p = clamp(r.pos, 0, 4), i = Math.min(3, Math.floor(p)), k = p - i, a = BASE[i], b = BASE[i + 1];
   const dx = b[0] - a[0], dy = b[1] - a[1], x = a[0] + dx * k, y = a[1] + dy * k;
-  return [x + (r.start === 0 && p < .05 ? .9 : 0), y, dx / 30, dy / 30];
+  return [x + (r.start === 0 ? boxX(r.p) * .98 * Math.max(0, 1 - p / .15) : 0), y, dx / 30, dy / 30];
 }
 function placeRunners() { R = []; HF.bases.forEach((p, i) => { if (p) { const r = mkRunner(p, i + 1); r.pos += i === 2 ? .07 : .1; R.push(r); } }); }
 function newBatter(wait) {
@@ -633,8 +710,8 @@ function newPitch(wait) {
 function tipsFor() {
   if (GM.ev && GM.ev.side === 'derby') return coachTip('derby', 'Home run derby', 'Easy pitches, big swings. A ring closes in on each pitch: press <b>Swing</b> just as it shuts.');
   if (mine()) {
-    if (!(G.S.seen && G.S.seen.bat1)) coachTip('bat1', 'At the plate', 'A white ring closes in on the pitch. Press <b>Swing</b> just as it shuts. If the pitch is outside the box, let it go: four balls is a walk. Drag to move your yellow aim circle, or let the coach follow the ball for you.');
-    else if (HF.pa > 1) coachTip('bat2', 'More ways to hit', '<b>Power</b> hits farther with a smaller circle. <b>Bunt</b> drops the ball in front of the plate. With runners on, <b>Steal</b> sends them on the next pitch.');
+    if (!(G.S.seen && G.S.seen.aim1)) coachTip('aim1', 'At the plate', 'A ring closes in on the pitch. Press <b>Swing</b> when it turns green. Get your yellow circle on the ball: drag anywhere, or tap a spot in the box. Aim help does part of the work. Let pitches outside the box go by.');
+    else if (HF.pa > 1) coachTip('bat2', 'More ways to hit', 'Swing early to pull it, late to go the other way. Aim just under the ball to lift it. <b>Power</b> hits farther with a smaller circle. With runners on, tap a base on the small diamond to steal it.');
   } else coachTip('pit1', 'On the mound', 'Pick a pitch, then drag the target where you want it. Press <b>Pitch</b>, then <b>Release</b> when the ring meets the target. Green goes where you aimed. The starred pitch is the coach\'s idea.');
 }
 
@@ -671,7 +748,7 @@ function startWind() {
   setControls();
 }
 function releasePitch() {
-  const p = pitcher(), t = defT(), e = eff(), K = G.PITCHES[PT.type], diff = [1.15, 1, .92][G.S.opts.diff] || 1;
+  const p = pitcher(), t = defT(), e = eff(), K = G.PITCHES[PT.type], diff = [1.3, 1.12, .96][G.S.opts.diff] || 1;
   let k = 1, hang = false;
   if (!mine() && !E.auto) {
     const q = PT.relE;
@@ -687,12 +764,12 @@ function releasePitch() {
   PT.bx = K.bx * gs * br * (PT.derby ? 0 : 1); PT.bz = K.bz * br * (PT.derby ? 0 : 1); PT.hang = hang;
   PT.tx = PT.aimX + gauss() * sig; PT.tz = Math.max(.12, PT.aimZ + gauss() * sig);
   if (!PT.derby) t.energy[t.pit] = Math.max(0, energy() - 100 / (14 + p.a.STA * .35));
-  HF.n = (HF.n || 0) + 1; inp.aimed = false;
+  HF.n = (HF.n || 0) + 1; inp.aimed = false; inp.sx = inp.lx; inp.sy = inp.ly;
   phase = 'fly'; ball = {state: 'pitch'};
   if (!mine() || (E.auto && !E.human)) PT.ai = aiSwing();
   if (E.auto && E.human && mine()) {
     const o = Math.max(Math.abs(PT.tx) - ZONE.w, Math.abs(PT.tz - ZC) - ZH, 0);
-    if (PT.derby) HF.power = true;
+    if (PT.derby || E.humanPow) HF.power = true;
     if (PT.derby || rnd() < (o ? .5 * Math.exp(-o / .15) : .85)) PT.press = PT.T - .06 + gauss() * E.human;
   }
   G.sfx('whoosh'); setControls();
@@ -724,11 +801,47 @@ function contact(b, te, dx, dz, o) {
   if (la > 62 || la < -45) return {foul: true, q};
   return {q, ev: clamp(ev, 35, 119), la, ang};
 }
+/* the person's swing: where the bat was and when it came through decide everything; luck is a small wobble.
+   Early pulls the ball, late pushes it the other way. Aim a touch under the ball to lift it, over it to pound it down. */
+function squareUp(b, te, dx, dz, o) {
+  const off = hyp(dx, dz), late = Math.abs(te);
+  if (late > 1 || off > 1.22) return null;
+  const q = clamp(1 - .62 * te * te - .5 * off * off, 0, 1);
+  if (off > .98 || late > .9) return {foul: true, q};
+  const ev = 63 + q * 40 + (b.a.POW - 62) * .3 * (.4 + .6 * q) + (o.power ? 1.5 : 0) + gauss() * 3 + (o.boost || 0);
+  const la = 13.5 + (o.power ? 8 : 0) + dz * 34 + gauss() * 4.5;
+  if (la > 60 || la < -45) return {foul: true, q};
+  return {q, ev: clamp(ev, 35, 119), la, ang: (b.bats === 'L' ? -1 : 1) * te * 46 + dx * 6 + gauss() * 4};
+}
+const swingWin = () => (.1 + (batter().a.CON - 60) * .0008) * ([1.3, 1, .82][G.S.opts.diff] || 1) * (HF.power && !PT.derby ? .56 : 1) * (PT.derby ? 1 : clamp(1 - (pitcher().ovr - 60) * .006, .75, 1.08)) * (PT.derby ? 1.2 : 1);
+const PERFECT = .3, GOOD = .68;      // shares of the window
+const toneOf = te => Math.abs(te) < PERFECT ? '#3ddc97' : Math.abs(te) < GOOD ? '#ffd23f' : '#ff8a8a';
+/* what the swing did, in words, for the readout under the plate */
+function readSwing(te, dx, dz, res) {
+  const off = hyp(dx, dz), a = Math.abs(te);
+  const when = a < PERFECT ? 'Perfect timing' : (a > 1 ? 'Way too ' : a < GOOD ? 'A bit ' : 'Too ') + (te < 0 ? 'early' : 'late');
+  const where = off < .34 ? 'dead center' : Math.abs(dz) >= Math.abs(dx) ? (off > .98 ? 'aim too ' : 'aim a little ') + (dz > 0 ? 'low' : 'high') : off > .98 ? 'aim too far off' : 'off the end';
+  readout = {te, tone: toneOf(te), txt: when + ' · ' + where, ev: res && !res.foul ? Math.round(res.ev) + ' mph' : '', t: 0, dx, dz};
+}
+let readout = null;
+function drawReadout() {
+  if (!readout || readout.t > 2.6 || !G.S.opts.hint) return;
+  const o = readout, line = o.txt + (o.ev ? ' · ' + o.ev : ''); ctx.font = '700 14px "Barlow Condensed", sans-serif';
+  const w = Math.max(200, ctx.measureText(line).width + 4), x = W * .47 - w / 2, y = H - 48;
+  ctx.save(); ctx.globalAlpha = Math.min(1, (2.6 - o.t) * 3);
+  ctx.fillStyle = 'rgba(6,12,24,.86)'; rr(x - 12, y - 6, w + 24, 46, 12); ctx.fill();
+  const band = (k, c) => { ctx.fillStyle = c; ctx.fillRect(x + w / 2 - w / 2.3 * k, y + 5, w / 1.15 * k, 8); };
+  band(1, '#ff8a8a'); band(GOOD, '#ffd23f'); band(PERFECT, '#3ddc97');
+  const mx = x + w / 2 + clamp(o.te, -1.12, 1.12) * w / 2.3;
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 2; rr(mx - 3, y, 6, 18, 3); ctx.fill(); ctx.stroke();
+  ctx.font = '700 14px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+  ctx.fillText(line, x + w / 2, y + 28); ctx.restore();
+}
 function doSwing() {
   if (!PT || phase !== 'fly' || PT.swT != null || PT.swung || !mine()) return;
   PT.swung = true; PT.swT = 0; PT.power = HF.power;
   // a user swing is judged on when it was pressed: the ring shuts a moment before the ball crosses
-  const win = (.098 + (batter().a.CON - 60) * .0008) * ([1.25, 1, .85][G.S.opts.diff] || 1) * (PT.power ? .85 : 1) * (PT.derby ? 1.2 : 1);
+  const win = swingWin();
   PT.te = (PT.t - (PT.T - .06)) / win;
   G.sfx('whoosh');
   setControls();
@@ -748,8 +861,9 @@ function resolvePitch() {
   } else if (PT.swung) {
     swung = true; te = PT.te;
     const r = reach();
-    res = contact(b, te, (PT.tx - ret.x) / r, (PT.tz - ret.z) / r, {power: PT.power, boost: PT.derby ? 5 : 0});
-    say(Math.abs(te) < .28 ? 'Perfect timing' : te < 0 ? (te < -1 ? 'Too early' : 'Early') : te > 1 ? 'Too late' : 'Late', ret.x, 0, ret.z + .75, Math.abs(te) < .28 ? '#3ddc97' : Math.abs(te) < .7 ? '#ffd23f' : '#ff8a8a');
+    const dx = (PT.tx - ret.x) / r, dz = (PT.tz - ret.z) / r;
+    res = squareUp(b, te, dx, dz, {power: PT.power, boost: PT.derby ? 5 : 0});
+    readSwing(te, dx, dz, res);
   }
   if (!swung) return;             // a take is called a beat later, in case of a late press
   if (res && !res.foul) return ballInPlay(res);
@@ -843,7 +957,7 @@ function ballInPlay(h) {
     if (path.gone >= 0 || h.la < 25 || !e) return callPitch('foul', {foul: true});
   }
   phase = 'live'; hint(''); trail = []; fxs = fxs.slice(-1);
-  LV = {t: 0, pt: 0, h, path, foul, outs: 0, runs: 0, first: true, calm: 0, q: null, cov: {}, holdT: 0, thirdForce: false, scoredAt: [], cut: .22, derby: PT.derby};
+  LV = {t: 0, pt: 0, h, path, foul, outs: 0, runs: 0, first: true, calm: 0, q: null, cov: {}, holdT: 0, thirdForce: false, scoredAt: [], cut: .32, derby: PT.derby};
   LV.land = path.bounce > 0 && h.la > 14 ? {x: path.pts[path.bounce][0], y: path.pts[path.bounce][1], t: path.bounce / 60} : null;
   ball = {state: 'hit', x: st.x, y: st.y, z: st.z, holder: null};
   HF.contactEV = h.ev;
@@ -852,8 +966,8 @@ function ballInPlay(h) {
   for (const x of R) { if (x.going) x.pos = Math.max(x.pos, x.start + .1); x.going = false; }
   LV.nOn = R.length;
   pickFielder(); setControls();
-  if (!mine()) coachTip('fld1', 'In the field', 'Your fielder goes after the ball automatically. Drag your thumb to steer, or press <b>Dive</b> to stretch for it. Tap a base to throw there: you can tap it before he has the ball. If you don\'t, the coach picks.', 5);
-  else coachTip('run1', 'On the bases', 'Runners take the bases they can make. Press <b>Send</b> to push for one more, or <b>Hold</b> to stop them.', 5);
+  if (!mine()) coachTip('fld1', 'In the field', 'Your fielder goes after the ball automatically. Drag your thumb to steer, or press <b>Dive</b> to stretch for it. Tap a base to throw there: you can tap it before the ball gets there. If you don\'t, the coach picks.', 5);
+  else coachTip('dia1', 'On the bases', 'Runners take the bases they can make. Tap a base on the diamond to send your runner there: green looks safe, yellow is close, red is a gamble. Tap the base behind a runner to bring them back.', 5);
 }
 /* a steal: the catcher has the ball and has to throw */
 function stealPlay(k) {
@@ -1085,14 +1199,14 @@ function runBases(dt) {
       if (r.tgt < must) r.tgt = must;
       const atBag = r.pos >= r.tgt - (r.start === 0 && r.tgt === 1 ? .35 : .3);
       const b = r.tgt + 1;
-      if (atBag && b <= 4 && !r.stop && open(b)) {
+      if (atBag && b <= 4 && (!r.stop || r.push) && open(b)) {
         const go2 = outs === 2 && !r.bat && r.pos < r.start + .3 && LV.h && !LV.caught && LV.t < .6 && forced(r) === false && LV.want && hyp(LV.want.x, LV.want.y) > 45;
         const margin = me ? .5 : [.55, .4, .3][G.S.opts.diff] - (b === 4 && outs === 2 ? .2 : 0);
-        if (r.push || go2 || rTime(r, b) + margin < ballTime(b)) { r.tgt = b; r.push = false; r.rev = false; }
+        if (r.push || go2 || rTime(r, b) + margin < ballTime(b)) { r.tgt = b; r.push = r.goal > b; r.rev = false; }
       } else if (r.push && atBag && !open(b)) r.push = false;
       // turn back if the ball is going to beat him by a lot and there's somewhere to go
       const fl = Math.floor(r.pos + .001), fr = r.pos - fl;
-      if (r.tgt > r.pos && fr > .02 && fr < .5 && !forced(r) && !r.rev && !LV.steal && r.pos > 1 && ballTime(r.tgt) < rTime(r, r.tgt) - .5 && fl >= r.start && !alive.some(x => x !== r && x.tgt === fl) && LV.t > .5) { r.tgt = fl; r.rev = true; }
+      if (r.tgt > r.pos && fr > .02 && fr < .5 && !forced(r) && !r.rev && !(r.goal >= r.tgt) && !LV.steal && r.pos > 1 && ballTime(r.tgt) < rTime(r, r.tgt) - .5 && fl >= r.start && !alive.some(x => x !== r && x.tgt === fl) && LV.t > .5) { r.tgt = fl; r.rev = true; }
     }
     // move
     if (r.delay > 0) { r.delay -= dt; continue; }
@@ -1289,7 +1403,7 @@ function finishEvent(win, stars, msg) {
 }
 function exitGame(out) {
   hideModal(); hideTip(); confetti = []; parts = []; fxs = []; shake = 0; timers.length = 0;
-  GM = HF = PT = LV = ball = user = null; men = []; R = []; phase = 'idle';
+  GM = HF = PT = LV = ball = user = readout = null; men = []; R = []; phase = 'idle';
   $('game').hidden = true;
   G.onGameExit && G.onGameExit(out);
 }
@@ -1332,7 +1446,7 @@ function setControls() {
   const derby = GM.ev && GM.ev.side === 'derby', me = !E.auto;
   const canSteal = mine() && !derby && ((HF.bases[0] && !HF.bases[1]) || (HF.bases[1] && !HF.bases[2]));
   let k = phase + ':' + HF.side;
-  if (mine()) k += phase === 'live' ? ':run' + (LV.derby || LV.homer || LV.foul) : ':' + [HF.power, HF.bunt, HF.steal, canSteal, PT && PT.swung, PT && PT.bunt].join();
+  if (mine()) k += phase === 'live' ? ':run' + (LV.derby || LV.homer || LV.foul) : ':' + [HF.power, HF.bunt, HF.steal, canSteal, HF.bases.map(x => x ? 1 : 0).join(''), PT && PT.swung, PT && PT.bunt].join();
   else k += phase === 'live' ? ':fld:' + (ball && ball.state) + ':' + (LV.homer || LV.foul) + ':' + LV.q : ':' + [aim.type, GM.us.pit, PT && PT.relE != null].join();
   if (!me) k = 'auto';
   if (k === ctrlKey) return;
@@ -1343,9 +1457,9 @@ function setControls() {
   else if (mine()) {
     if (phase === 'pre' || phase === 'wind' || phase === 'fly') {
       const pre = phase === 'pre';
-      const row = (canSteal && pre ? B('steal', HF.steal ? 'Stealing' : 'Steal', 'small ' + (HF.steal ? 'on' : '')) : '') + (!derby && pre ? B('bunt', 'Bunt', 'small ' + (HF.bunt ? 'on' : '')) : '');
-      h = `<div class="crow">${row}${phase !== 'fly' || HF.power ? B('power', 'Power', 'small pow ' + (HF.power ? 'on' : '')) : ''}</div>` + (PT && PT.bunt ? '' : B('swing', 'Swing', 'big snap', PT && PT.swung ? 'disabled' : ''));
-    } else if (phase === 'live' && !LV.derby && !LV.homer && !LV.foul) h = B('send', 'Send', 'big go1') + B('hold', 'Hold', 'mv');
+      const row = (!derby && pre ? B('bunt', 'Bunt', 'small ' + (HF.bunt ? 'on' : '')) : '');
+      h = (!derby && HF.bases.some(Boolean) ? `<div class="crow">${diaHTML(pre && canSteal ? 'TAP TO<br>STEAL' : '')}<div class="ccol end">` : '<div class="ccol end">') + `<div class="crow">${row}${phase !== 'fly' || HF.power ? B('power', 'Power', 'small pow ' + (HF.power ? 'on' : '')) : ''}</div>` + (PT && PT.bunt ? '' : B('swing', 'Swing', 'big snap', PT && PT.swung ? 'disabled' : '')) + '</div>' + (!derby && HF.bases.some(Boolean) ? '</div>' : '');
+    } else if (phase === 'live' && !LV.derby && !LV.homer && !LV.foul) h = `<div class="crow"><div class="ccol">${B('send', 'Send all', 'small go1')}${B('hold', 'Hold', 'small')}</div>${diaHTML()}</div>`;
   } else if (phase === 'pre') {
     const p = pitcher();
     h = `<div class="crow"><div class="pcol">${p.mix.map(t => `<button class="pt ${aim.type === t ? 'on' : ''} ${aim.sug === t ? 'sug' : ''}" data-a="p_${t}" style="--pc:${G.PITCHES[t].c}"><i></i>${G.PITCHES[t].name}<small>${Math.round(mphOf(p, t))}</small></button>`).join('')}</div>
@@ -1363,6 +1477,7 @@ function act(a) {
   if (a === 'swing') { if (phase === 'fly') doSwing(); return; }
   if (a === 'power' && mine() && !(PT && PT.swung)) { HF.power = !HF.power; if (HF.power && phase === 'pre') HF.bunt = false; G.sfx('tap'); }
   if (phase === 'pre' && mine()) {
+    if (/^g[23]$/.test(a)) { pickSteal(+a[1]); G.sfx('tap'); }
     if (a === 'bunt') { HF.bunt = !HF.bunt; if (HF.bunt) HF.power = false; HF.wait = Math.max(HF.wait, .35); G.sfx('tap'); }
     if (a === 'steal') {
       HF.steal = !HF.steal; HF.wait = Math.max(HF.wait, .35); G.sfx('tap');
@@ -1379,8 +1494,9 @@ function act(a) {
   if (phase === 'live' && LV) {
     if (mine()) {
       const go = R.filter(r => !r.out && !r.scored);
-      if (a === 'send') { for (const r of go) { r.push = true; r.stop = false; } G.sfx('tap'); }
-      if (a === 'hold') { for (const r of go) { r.push = false; r.stop = true; const fl = Math.floor(r.pos + .001); if (!forced(r) && r.tgt > r.pos && r.pos - fl < .5 && fl >= Math.max(1, r.start) && !go.some(x => x !== r && x.tgt === fl)) r.tgt = fl; } G.sfx('tap'); }
+      if (/^g[1-4]$/.test(a)) { sendTo(+a[1]); G.sfx('tap'); }
+      if (a === 'send') { for (const r of go) { r.push = true; r.stop = false; r.goal = Math.min(4, r.tgt + 1); } G.sfx('tap'); }
+      if (a === 'hold') { for (const r of go) { r.push = false; r.goal = 0; r.stop = true; const fl = Math.floor(r.pos + .001); if (!forced(r) && r.tgt > r.pos && r.pos - fl < .5 && fl >= Math.max(1, r.start) && !go.some(x => x !== r && x.tgt === fl)) r.tgt = fl; } G.sfx('tap'); }
     } else if (isMe()) {
       if (a === 'dive' && user === LV.prim) dive(user);
       if (/^t[1-4]$/.test(a)) { LV.q = +a[1]; LV.carry = null; G.sfx('tap'); }
@@ -1388,6 +1504,51 @@ function act(a) {
   }
   setControls();
 }
+/* the runner a tap on base b is about: one who just left it (go back), or else the nearest one behind it */
+const onBases = () => R.filter(r => !r.out && !r.scored);
+function runnerFor(b) {
+  const go = onBases(), back = go.find(r => b < 4 && r.pos > b + .03 && r.pos < b + .6 && r.tgt > b && !forced(r) && b >= r.start && !go.some(x => x !== r && x.tgt === b));
+  if (back) return {r: back, back: true};
+  const r = go.filter(r => r.pos < b - .02).sort((x, y) => y.pos - x.pos)[0];
+  return r ? {r} : null;
+}
+function sendTo(b) {
+  const c = runnerFor(b); if (!c || LV.doneAt != null) return;
+  const r = c.r; r.stop = true;        // goes to that base and waits there
+  if (c.back) { r.tgt = b; r.push = false; r.goal = 0; r.stop = true; return; }
+  const on = onBases().find(x => x !== r && x.tgt === b && b < 4);        // someone's already there: move them up too
+  if (on) { on.push = true; on.stop = true; on.goal = b + 1; }
+  r.goal = b; r.push = r.tgt < b;
+}
+function pickSteal(b) {
+  const at = n => R.find(r => r.start === n), r = at(b - 1); if (!r || b > 3) return;
+  if (r.want) { r.want = false; if (b === 3 && at(1)) at(1).want = at(1).want && !at(2); }
+  else {
+    const on = at(b);
+    if (on && !on.want) { if (b === 3 || at(3)) return; on.want = true; }
+    r.want = true;
+  }
+  HF.steal = R.some(x => x.want); HF.wait = Math.max(HF.wait, .35);
+}
+/* the little diamond: bases light up by how safe the run looks, dots are your runners, the white dot is the ball */
+function drawDia() {
+  const el = document.querySelector('#ctrl .rdia'); if (!el) return;
+  const live = phase === 'live' && LV, k = 54 / 21.21, at = (x, y) => `translate(${clamp(78 + x * k, 4, 152).toFixed(1)}px,${clamp(132 - y * k, 4, 152).toFixed(1)}px)`;
+  for (const n of el.querySelectorAll('[data-b]')) {
+    const b = +n.dataset.b; let c = '';
+    if (live) {
+      const t = runnerFor(b), r = t && t.r;
+      if (onBases().some(x => x.tgt === b && Math.abs(x.pos - b) > .03)) c += ' tgt';
+      if (r && t.back) c += ' risk';
+      else if (r && LV.doneAt == null && r.pos >= b - 1.35) { const m = ballTime(b) - rTime(r, b), air = LV.fly && !LV.caught && HF.outs + LV.outs < 2; c += m < -.05 ? ' bad' : m < .45 || air ? ' risk' : ' ok'; }
+    } else if (phase === 'pre' && b < 4) { const r = R.find(x => x.start === b - 1); if (r) c += r.want ? ' tgt ok' : ''; }
+    c = 'rb rb' + b + c; if (n.className !== c) n.className = c;
+  }
+  const rs = onBases(), dots = el.querySelectorAll('.rd');
+  dots.forEach((d, i) => { const r = rs[i]; d.hidden = !r; if (r) { const [x, y] = rxy(r); d.style.transform = at(x, y); d.classList.toggle('go', Math.abs(r.tgt - r.pos) > .03 && r.cur > .5); } });
+  const bd = el.querySelector('.bd'); bd.hidden = !(live && ball && ball.state !== 'pitch'); if (!bd.hidden) { const o = ball.holder || ball; bd.style.transform = at(o.x, o.y); }
+}
+const diaHTML = note => `<div class="rdia"><svg viewBox="0 0 156 156"><path d="M78 132L132 78 78 24 24 78z"/></svg>${note ? `<small>${note}</small>` : ''}${[1, 2, 3, 4].map(b => `<button class="rb rb${b}" data-b="${b}" data-a="g${b}" aria-label="${['', 'First', 'Second', 'Third', 'Home'][b]}"><i></i><b>${b === 4 ? 'H' : b}</b></button>`).join('')}${'<span class="rd" hidden></span>'.repeat(4)}<span class="bd" hidden></span></div>`;
 function release() {
   if (phase !== 'wind' || mine() || PT.relE != null || PT.wt < .15) return;
   PT.relE = Math.abs(PT.wt - METER);
@@ -1443,13 +1604,17 @@ function bindInput() {
   g.addEventListener('pointerdown', e => {
     if (!GM || inp.id != null) return;
     if (phase === 'wind' && !mine()) return release();
-    inp.id = e.pointerId; inp.on = true; inp.ox = inp.lx = e.offsetX; inp.oy = inp.ly = e.offsetY; inp.jx = inp.jy = 0;
+    inp.id = e.pointerId; inp.on = true; inp.ox = inp.lx = inp.sx = e.offsetX; inp.oy = inp.ly = inp.sy = e.offsetY; inp.jx = inp.jy = 0;
+    if (HF && mine() && canAim()) {      // tap in or near the box to put the bat right there
+      const o = P(0, 0, ZC), x = (e.offsetX - o.x) / o.s * cam.dir, z = ZC - (e.offsetY - o.y) / o.s;
+      if (Math.abs(x) < ZONE.w + .22 && Math.abs(z - ZC) < ZH + .22) { ret.x = x; ret.z = z; lim(ret); inp.aimed = true; }
+    }
     try { g.setPointerCapture(e.pointerId); } catch (er) {}
     if (phase === 'live' && isMe()) { stick.style.left = (e.offsetX - RAD) + 'px'; stick.style.top = (e.offsetY - RAD) + 'px'; stick.hidden = false; knob.style.transform = 'translate(0px,0px)'; }
   });
   g.addEventListener('pointermove', e => {
     if (e.pointerId !== inp.id) return;
-    if (HF && canAim()) { nudge((e.offsetX - inp.lx) * 1.1, (e.offsetY - inp.ly) * 1.1); inp.aimed = true; inp.lx = e.offsetX; inp.ly = e.offsetY; inp.ox = e.offsetX; inp.oy = e.offsetY; return; }
+    if (HF && canAim()) { nudge((e.offsetX - inp.lx) * 1.1, (e.offsetY - inp.ly) * 1.1); if (hyp(e.offsetX - inp.sx, e.offsetY - inp.sy) > 8) inp.aimed = true; inp.lx = e.offsetX; inp.ly = e.offsetY; inp.ox = e.offsetX; inp.oy = e.offsetY; return; }
     let dx = e.offsetX - inp.ox, dy = e.offsetY - inp.oy; const l = hyp(dx, dy);
     if (l > RAD) { dx = dx / l * RAD; dy = dy / l * RAD; }
     inp.jx = dx / RAD; inp.jy = dy / RAD; knob.style.transform = `translate(${dx}px,${dy}px)`;
@@ -1512,7 +1677,7 @@ E.draw = () => render();
 function tick(dt) {
   T0 += dt;
   if (phase !== 'modal') for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); if (!GM) return; } }
-  fxStep(dt);
+  fxStep(dt); if (readout) readout.t += dt;
   if (!HF || phase === 'modal') return;
   if (PT && PT.swT != null) PT.swT += dt;
   if (phase === 'pre') {
@@ -1524,7 +1689,7 @@ function tick(dt) {
     PT.t += dt; stealers(dt);
     if (mine() && !E.auto || E.human && mine()) followBall(dt);
     if (PT.ai && PT.ai.swing && PT.swT == null && PT.t > PT.T - .07) PT.swT = 0;
-    if (PT.press != null && PT.t >= PT.press) { PT.press = null; doSwing(); }
+    if (PT.press != null && PT.t >= PT.press) { PT.press = null; if (E.humanAim && !PT.derby) { ret.x = PT.tx + gauss() * E.humanAim; ret.z = PT.tz + gauss() * E.humanAim; } doSwing(); }
     if (PT.t >= PT.T && !PT.done) resolvePitch();
     else if (PT.done && PT.t >= PT.T + .1 && phase === 'fly') {
       if (PT.swung) callPitch('whiff'); else callPitch(inZone(PT.tx, PT.tz) ? 'called' : 'ball');
@@ -1549,17 +1714,16 @@ function stealers(dt) {
     r.cur = Math.min(r.v, r.cur + 14 * dt); r.pos = Math.min(r.tgt, r.pos + r.cur * dt / 30); r.ph += r.cur * dt * 1.35;
   }
 }
-/* the coach nudges the bat toward the pitch; steering it yourself gives you more of the say */
+/* aim help carries the bat part of the way to the pitch. The rest is yours, and touching the aim takes over completely */
 function followBall(dt) {
-  if (PT.swung || PT.t < PT.T * .2) return;
-  const base = PT.derby ? 5 : [5, 3.6, 2.4][G.S.opts.diff] || 3.6, k = (base + (batter().a.EYE - 60) * .025) * (inp.on && inp.aimed ? .3 : 1);
-  if (PT.ax == null) {            // the assist gets you close, not dead on: dragging the aim does better
-    const e = PT.derby ? .05 : ([.07, .105, .14][G.S.opts.diff] || .105) - (batter().a.CON - 60) * .0012;
-    PT.ax = gauss() * Math.max(.03, e); PT.az = gauss() * Math.max(.03, e);
-  }
-  const off = inp.on && inp.aimed ? 0 : 1;
-  const gx = clamp(PT.tx + PT.ax * off, -ZONE.w - .15, ZONE.w + .15), gz = clamp(PT.tz + PT.az * off, ZONE.lo - .15, ZONE.hi + .15), m = 1 - Math.exp(-Math.max(.4, k) * dt);
-  ret.x += (gx - ret.x) * m; ret.z += (gz - ret.z) * m;
+  if (PT.swung || PT.t < PT.T * .15) return;
+  if (inp.aimed) { PT.own = true; return; }
+  if (PT.own) return;
+  const left = PT.derby || PT.bunt ? .12 : [1, .42, .14][G.S.opts.aim == null ? 1 : G.S.opts.aim];
+  if (left === 1) return;
+  if (PT.ax == null) { PT.ax = clamp(PT.tx + (ret.x - PT.tx) * left, -ZONE.w - .15, ZONE.w + .15); PT.az = clamp(PT.tz + (ret.z - PT.tz) * left, ZONE.lo - .15, ZONE.hi + .15); }
+  const m = 1 - Math.exp(-(6 + (batter().a.EYE - 60) * .04) * dt);
+  ret.x += (PT.ax - ret.x) * m; ret.z += (PT.az - ret.z) * m;
 }
 E.pause = () => { const b = $('pauseBtn'); if (b && b.onclick && GM && phase !== 'modal') b.onclick(); };
 
