@@ -11,7 +11,7 @@ self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const ks = await caches.keys();
     const fromFirst = ks.includes('fourth-glory-v1');
-    await Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    await Promise.all(ks.filter(k => k.startsWith('fourth-glory-') && k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
     // pages opened by the very first version can't reload themselves, so reload them from here.
     // Not awaited: the reload's own request has to wait until this worker has finished activating.
