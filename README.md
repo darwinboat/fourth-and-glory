@@ -2,6 +2,8 @@
 
 An original football game for phones. You collect player cards, open packs, trade on the auction house, set a lineup, play seasons with playoffs and take on event challenges. Everything runs in the browser, with no build step and no server.
 
+There is also a baseball version, **Ninth & Glory**, in [`baseball/`](baseball/README.md). Open it by adding `baseball/` to the site's address.
+
 ## Play
 
 The game plays sideways only. Hold your phone in landscape; held upright, it asks you to turn the phone. If the screen won't turn, turn off Rotation Lock (iPhone: swipe down from the top-right corner and tap the lock) or turn on Auto-rotate (Android).
